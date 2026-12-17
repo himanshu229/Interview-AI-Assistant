@@ -142,6 +142,7 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
         <section className="panel settings-panel shortcuts">
           <Heading icon={Keyboard}>Keyboard shortcuts</Heading>
           <div>Submit question <kbd>Enter</kbd></div>
+          <div>Answer from interview transcript <kbd>Ctrl/Cmd+Enter</kbd></div>
         </section>
         <section className="panel settings-panel">
           <Heading icon={KeyRound}>OpenAI connection</Heading>

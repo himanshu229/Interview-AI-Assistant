@@ -41,8 +41,11 @@ function TitleBar({ session, onEnd, audioSlot }: {
 
   return (
     <header className="title-bar">
-      <div className="brand"><img src={logo} alt="" width="29" height="29" />AI Interview Assistant</div>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="brand">
+        <img src={logo} alt={session ? 'AI Interview Assistant' : ''} width="22" height="22" />
+        {!session && 'AI Interview Assistant'}
+      </div>
+      <div className="title-bar-actions">
         {session && (
           <>
             <div ref={audioSlot} />
@@ -51,16 +54,16 @@ function TitleBar({ session, onEnd, audioSlot }: {
         )}
         {settingsOpen ? (
           <IconButton title="Back from Settings" disabled={settingsSaving || openAIBusy} onClick={() => showSettings(false)}>
-            <ArrowLeft size={17} />
+            <ArrowLeft size={14} />
           </IconButton>
         ) : (
           <IconButton title="Settings" onClick={() => showSettings(true)}>
-            <SettingsIcon size={17} />
+            <SettingsIcon size={14} />
           </IconButton>
         )}
         <div className="window-controls">
           <IconButton title="Close window" className="close" disabled={settingsSaving}
-            onClick={() => window.desktop.closeWindow().catch(report)}><X size={17} /></IconButton>
+            onClick={() => window.desktop.closeWindow().catch(report)}><X size={14} /></IconButton>
         </div>
       </div>
     </header>

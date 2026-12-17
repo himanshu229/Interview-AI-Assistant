@@ -161,7 +161,7 @@ export function AudioControls({
           aria-pressed={microphoneEnabled} disabled={!active || microphoneRequesting}
           onClick={() => void toggleMicrophone()}
           title={microphoneEnabled ? 'Turn microphone off' : 'Turn microphone on'}>
-          {microphoneEnabled ? <Mic size={16} /> : <MicOff size={16} />}
+          {microphoneEnabled ? <Mic size={14} /> : <MicOff size={14} />}
         </button>
         <button type="button" className={`audio-toggle ${systemEnabled ? 'is-active' : ''}`}
           aria-label="System audio capture" aria-busy={systemAudioRequesting}
@@ -170,7 +170,7 @@ export function AudioControls({
           onClick={() => void toggleSystemAudio()}
           title={!systemAudioSupported ? 'System audio is not supported on this operating system'
             : systemEnabled ? 'Turn system audio capture off' : 'Turn system audio capture on'}>
-          {systemEnabled ? <AudioLines size={16} /> : <AudioLinesOff size={16} />}
+          {systemEnabled ? <AudioLines size={14} /> : <AudioLinesOff size={14} />}
         </button>
       </div>
     </>
