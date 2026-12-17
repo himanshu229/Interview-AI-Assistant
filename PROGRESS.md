@@ -10,7 +10,7 @@
 - Made the macOS window float above normal applications across desktop Spaces without activating it on launch or adding new settings.
 - Made the Windows window stay above other applications too (topmost re-applied on show, restore and blur). Not yet verified on a Windows machine.
 - Simplified the response panel and question controls while preserving the existing OpenAI answer request flow.
-- Added configurable workspace shortcuts. The focus default is Ctrl/Cmd+C when no text is selected; clearing a response does not cancel generation.
+- Added configurable workspace shortcuts; clearing a response does not cancel generation. They are now system-wide like hide/show (defaults Ctrl/Cmd+Shift+C, D, X, K and Enter), bring the assistant forward, and require Shift or Alt so other apps keep normal copy and editing keys.
 - Simplified setup to one column with Start Session below the interview form. OpenAI configuration is available only in Settings.
 - Set the fixed window size to 520 × 480 and retained the dark-purple visual style.
 - Replaced the native key dialog and manual connection test with inline key entry, validation before saving, and automatic reconnection on launch. macOS now stores the key using Secure Enclave without accessing the old Keychain credential.

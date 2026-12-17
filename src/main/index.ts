@@ -87,6 +87,15 @@ async function launch() {
   attachDesktop(window, entry, preferences, {
     overlayPreferences: webPreferences,
     reveal: revealInactive,
+    bringForward(keyboard) {
+      if (window.isDestroyed()) return
+      restore()
+      // macOS restore() shows without activating; typing shortcuts must also move the caret into the window.
+      if (keyboard && isMac && !window.isFocused()) {
+        app.focus({ steal: true })
+        window.focus()
+      }
+    },
     hide() {
       const mainShown = window.isVisible() && !window.isMinimized()
       const markerShown = restoreWindow?.isVisible() ?? false

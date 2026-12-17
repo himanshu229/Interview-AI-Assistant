@@ -36,7 +36,8 @@ const desktop: Desktop = {
   onSession: (listener) => subscribe('sessionChanged', listener),
   onDelta: (listener) => subscribe('answerDelta', listener),
   onTranscription: (listener) => subscribe('transcriptionDelta', listener),
-  onScreenshot: (listener) => subscribe('screenshotEvent', listener)
+  onScreenshot: (listener) => subscribe('screenshotEvent', listener),
+  onShortcut: (listener) => subscribe('shortcutEvent', listener)
 }
 
 contextBridge.exposeInMainWorld('desktop', desktop)

@@ -6,12 +6,19 @@ export const shortcutActions = [
 export type ShortcutAction = (typeof shortcutActions)[number]
 
 export type KeyboardShortcuts = Record<ShortcutAction, string>
+// Workspace shortcuts are system-wide too, so defaults use Shift and leave Ctrl/Cmd+C, D and Delete to other apps.
 export const defaultShortcuts: KeyboardShortcuts = {
-  answerFromTranscript: 'mod+enter',
-  clearTranscript: 'mod+shift+delete',
-  clearQuestion: 'mod+d',
-  focusChat: 'mod+c',
-  clearResponse: 'mod+delete'
+  answerFromTranscript: 'mod+shift+enter',
+  clearTranscript: 'mod+shift+k',
+  clearQuestion: 'mod+shift+d',
+  focusChat: 'mod+shift+c',
+  clearResponse: 'mod+shift+x'
+}
+
+// A system-wide shortcut needs Shift or Alt so it never replaces plain Ctrl/Cmd editing keys in other apps.
+export function isGlobalShortcut(shortcut: string) {
+  const modifiers = shortcut.split('+').slice(1, -1)
+  return modifiers.includes('shift') || modifiers.includes('alt')
 }
 
 // Screenshot shortcuts are registered system-wide so they work while another app is focused.
@@ -127,8 +134,11 @@ export interface Snapshot extends Preferences {
   session: Session | null
   openAI: OpenAIConnection
   systemAudioSupported: boolean
-  unavailableScreenshotShortcuts: ScreenshotAction[]
+  // Shortcuts the OS refused to register system-wide.
+  unavailableShortcuts: GlobalShortcutAction[]
 }
+
+export type GlobalShortcutAction = ShortcutAction | ScreenshotAction
 
 export interface AnswerDelta {
   requestId: string
@@ -149,7 +159,7 @@ export interface SelectionRect {
 export interface Commands {
   snapshot: [void, Snapshot]
   setSettingsOpen: [boolean, void]
-  saveSettings: [Settings, Pick<Snapshot, 'settings' | 'unavailableScreenshotShortcuts'>]
+  saveSettings: [Settings, Pick<Snapshot, 'settings' | 'unavailableShortcuts'>]
   openAIStatus: [void, OpenAIConnection]
   manageOpenAI: [OpenAIAction, OpenAIConnection]
   checkAccess: [void, void]
@@ -181,4 +191,6 @@ export type Desktop = {
   onDelta: (listener: (delta: AnswerDelta) => void) => () => void
   onTranscription: (listener: (delta: TranscriptionDelta) => void) => () => void
   onScreenshot: (listener: (event: ScreenshotEvent) => void) => () => void
+  // Workspace shortcuts pressed while another app had focus.
+  onShortcut: (listener: (action: ShortcutAction) => void) => () => void
 }

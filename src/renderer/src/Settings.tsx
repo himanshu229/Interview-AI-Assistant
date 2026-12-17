@@ -135,10 +135,12 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
     }
     const shortcut = captureShortcut(event.nativeEvent)
     if (!shortcut) {
-      setError('Use Ctrl/Cmd plus a letter, Enter, or Delete to record a shortcut.')
+      if (!['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) {
+        setError('Use Ctrl/Cmd with Shift or Alt plus a letter, Enter, or Delete.')
+      }
       return
     }
-    if (shortcut === hideShortcut) {
+    if (shortcutsOverlap(shortcut, hideShortcut)) {
       setError('Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
       return
     }
@@ -219,6 +221,7 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
           {shortcutActions.map((shortcutAction) => (
             <ShortcutButton key={shortcutAction} label={shortcutLabels[shortcutAction]}
               shortcut={draft.shortcuts[shortcutAction]} recording={recordingShortcut === shortcutAction}
+              unavailable={snapshot.unavailableShortcuts.includes(shortcutAction)}
               onToggle={() => {
                 setError('')
                 setRecordingShortcut(recordingShortcut === shortcutAction ? null : shortcutAction)
@@ -229,7 +232,7 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
             <ShortcutButton key={screenshotAction} label={screenshotLabels[screenshotAction]}
               shortcut={draft.screenshotShortcuts[screenshotAction]}
               recording={recordingShortcut === screenshotAction}
-              unavailable={snapshot.unavailableScreenshotShortcuts.includes(screenshotAction)}
+              unavailable={snapshot.unavailableShortcuts.includes(screenshotAction)}
               onToggle={() => {
                 setError('')
                 setRecordingShortcut(recordingShortcut === screenshotAction ? null : screenshotAction)

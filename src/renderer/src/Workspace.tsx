@@ -2,7 +2,7 @@ import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, 
 import { createPortal } from 'react-dom'
 import { Trash2 } from 'lucide-react'
 import { maxQuestionLength, shortcutActions } from '../../shared/contract'
-import type { AudioTranscript, Snapshot, TranscriptionDelta } from '../../shared/contract'
+import type { AudioTranscript, ShortcutAction, Snapshot, TranscriptionDelta } from '../../shared/contract'
 import { AudioControls } from './audio/AudioControls'
 import { matchesShortcut } from './keyboard'
 import { messageOf, useApp } from './store'
@@ -224,21 +224,8 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
 
   useEffect(() => {
     if (settingsOpen) return
-    function handleShortcut(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing || document.querySelector('dialog:modal')) return
-      const target = event.target
-      if (target instanceof Element && target.closest('[data-shortcut-capture]')) return
-      if (matchesShortcut(event, 'mod+c')) {
-        const selected = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
-          ? target.selectionStart !== target.selectionEnd
-          : Boolean(window.getSelection()?.toString())
-        if (selected) return
-      }
-      const action = shortcutActions.find((candidate) => matchesShortcut(event, settings.shortcuts[candidate]))
-      if (!action) return
-      event.preventDefault()
-      if (event.repeat) return
-
+    function runShortcut(action: ShortcutAction) {
+      if (document.querySelector('dialog:modal')) return
       switch (action) {
         case 'focusChat':
           input.current?.focus()
@@ -272,8 +259,28 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
         }
       }
     }
+    // Keys pressed inside the window; registered system-wide shortcuts arrive through onShortcut instead.
+    function handleShortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing) return
+      const target = event.target
+      if (target instanceof Element && target.closest('[data-shortcut-capture]')) return
+      if (matchesShortcut(event, 'mod+c')) {
+        const selected = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+          ? target.selectionStart !== target.selectionEnd
+          : Boolean(window.getSelection()?.toString())
+        if (selected) return
+      }
+      const action = shortcutActions.find((candidate) => matchesShortcut(event, settings.shortcuts[candidate]))
+      if (!action) return
+      event.preventDefault()
+      if (!event.repeat) runShortcut(action)
+    }
     window.addEventListener('keydown', handleShortcut)
-    return () => window.removeEventListener('keydown', handleShortcut)
+    const unsubscribeShortcut = window.desktop.onShortcut(runShortcut)
+    return () => {
+      window.removeEventListener('keydown', handleShortcut)
+      unsubscribeShortcut()
+    }
   }, [clearResponse, clearTranscripts, settings.shortcuts, settingsOpen, submit, transcripts])
 
   return (

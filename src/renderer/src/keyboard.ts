@@ -15,7 +15,8 @@ export function matchesShortcut(event: KeyboardEvent, shortcut: string) {
 }
 
 export function captureShortcut(event: KeyboardEvent) {
-  if (!(event.ctrlKey || event.metaKey)) return ''
+  // Shift or Alt is required because these shortcuts are registered system-wide.
+  if (!(event.ctrlKey || event.metaKey) || !(event.shiftKey || event.altKey)) return ''
   const key = event.key.toLowerCase() === 'backspace' ? 'delete' : event.key.toLowerCase()
   if (!/^(?:enter|delete|[a-z])$/.test(key)) return ''
   return ['mod', ...(event.shiftKey ? ['shift'] : []), ...(event.altKey ? ['alt'] : []), key].join('+')

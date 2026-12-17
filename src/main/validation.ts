@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import {
-  defaultScreenshotShortcuts, defaultShortcuts, defaultWindowOpacity, hideShortcut, initialConfig,
+  defaultScreenshotShortcuts, defaultShortcuts, defaultWindowOpacity, hideShortcut, initialConfig, isGlobalShortcut,
   legacyScreenshotShortcuts, maxInstructionsLength, maxJobDescriptionLength, maxQuestionLength, minWindowOpacity, responseLengths,
   screenshotActions, shortcutActions, shortcutsOverlap, styles
 } from '../shared/contract'
@@ -80,12 +80,17 @@ export const settingsSchema = settingsFields.refine(({ shortcuts, screenshotShor
   screenshotActions.every((action) => Object.values(shortcuts)
     .every((shortcut) => !shortcutsOverlap(screenshotShortcuts[action], shortcut))),
 'A screenshot shortcut matches another keyboard shortcut.')
+  .refine(({ shortcuts }) => Object.values(shortcuts).every(isGlobalShortcut),
+    'Keyboard shortcuts need Ctrl or Cmd with Shift or Alt.')
+  .refine(({ shortcuts }) => Object.values(shortcuts).every((shortcut) => !shortcutsOverlap(shortcut, hideShortcut)),
+    'Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
 export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
-export const shortcutVersion = 1
+// Version 2 moved workspace shortcuts to Shift combinations when they became system-wide.
+export const shortcutVersion = 2
 
 export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   config: z.union([configSchema, legacyConfigSchema]).nullable(),
-  shortcutVersion: z.literal(shortcutVersion).optional(),
+  shortcutVersion: z.union([z.literal(1), z.literal(shortcutVersion)]).optional(),
   settings: settingsFields.extend({
     shortcuts: shortcutsSchema.default(defaultShortcuts),
     screenshotShortcuts: screenshotShortcutsSchema.default(defaultScreenshotShortcuts),
@@ -115,17 +120,15 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
     screenshotShortcuts[action] === legacyScreenshotShortcuts[action])
   const updatedScreenshotShortcuts = usesLegacyScreenshotDefaults ? defaultScreenshotShortcuts : screenshotShortcuts
   const updatedShortcuts = { ...shortcuts }
-  if (savedShortcutVersion === undefined) {
-    // Migrate old bindings once; an existing custom binding takes priority.
-    for (const action of ['focusChat', 'clearQuestion'] as const) {
-      const previous = shortcuts[action]
-      if (!previous.endsWith('+shift+c') &&
-          !(action === 'clearQuestion' && previous.endsWith('+shift+d'))) continue
+  if (savedShortcutVersion !== shortcutVersion) {
+    // Plain Ctrl/Cmd bindings would take over editing keys in other apps once registered system-wide.
+    for (const action of shortcutActions) {
+      if (isGlobalShortcut(updatedShortcuts[action])) continue
       const replacement = defaultShortcuts[action]
-      if (!shortcutActions.some((other) => other !== action &&
-          updatedShortcuts[other].replace(/^(ctrl|cmd)\+/, 'mod+') === replacement)) {
-        updatedShortcuts[action] = replacement
-      }
+      const taken = shortcutActions.some((other) => other !== action &&
+          shortcutsOverlap(replacement, updatedShortcuts[other])) ||
+        screenshotActions.some((other) => shortcutsOverlap(replacement, updatedScreenshotShortcuts[other]))
+      if (!taken) updatedShortcuts[action] = replacement
     }
   }
   let sessionConfig: SessionConfig | null = config && 'responseLength' in config ? config : null

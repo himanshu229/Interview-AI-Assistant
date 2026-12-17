@@ -25,9 +25,13 @@ export function toAccelerator(shortcut: string) {
 // `mod` means Cmd or Ctrl on macOS (as the hide shortcut does), so both system-wide variants are registered.
 export function toAccelerators(shortcut: string) {
   const accelerator = toAccelerator(shortcut)
-  if (!accelerator.startsWith('CommandOrControl+')) return [accelerator]
-  const keys = accelerator.slice('CommandOrControl+'.length)
-  return process.platform === 'darwin' ? [`Command+${keys}`, `Control+${keys}`] : [`Control+${keys}`]
+  // Recorded shortcuts store Backspace as Delete (the Mac "delete" key), so register both physical keys.
+  const keyVariants = accelerator.endsWith('+DELETE') ? [accelerator, accelerator.replace(/DELETE$/, 'Backspace')] : [accelerator]
+  return keyVariants.flatMap((variant) => {
+    if (!variant.startsWith('CommandOrControl+')) return [variant]
+    const keys = variant.slice('CommandOrControl+'.length)
+    return process.platform === 'darwin' ? [`Command+${keys}`, `Control+${keys}`] : [`Control+${keys}`]
+  })
 }
 
 export function describeShortcut(shortcut: string) {

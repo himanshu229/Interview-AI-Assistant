@@ -3,9 +3,10 @@ import type { BrowserWindow, NativeImage, WebPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { z } from 'zod'
-import { screenshotActions } from '../shared/contract'
+import { isGlobalShortcut, screenshotActions, shortcutActions } from '../shared/contract'
 import type {
-  Commands, OpenAIConnection, Preferences, Reply, ScreenshotAction, ScreenshotEvent, ScreenshotShortcuts
+  Commands, GlobalShortcutAction, KeyboardShortcuts, OpenAIConnection, Preferences, Reply, ScreenshotAction,
+  ScreenshotEvent, ScreenshotShortcuts, ShortcutAction
 } from '../shared/contract'
 import { answer, fetchModels, screenshotInput, supportsImageInput, transcribe } from './openai'
 import {
@@ -21,11 +22,15 @@ import {
 // Unclaimed captures are dropped quickly so screenshots never linger in memory.
 const screenshotClaimMs = 30_000
 const accessProbeMs = 15_000
+// These shortcuts move the caret into the question field, so they need keyboard focus as well as a visible window.
+const typingShortcuts = new Set<ShortcutAction>(['focusChat', 'clearQuestion'])
 
 export interface CaptureWindows {
   overlayPreferences: WebPreferences
   // Shows the main window without taking focus from the app the user is working in.
   reveal: () => void
+  // Brings the main window forward like the hide/show shortcut; `keyboard` also gives it typing focus.
+  bringForward: (keyboard: boolean) => void
   // Hides assistant windows. `tookFocus` means the selection overlay activated this app.
   hide: () => { undo: (tookFocus: boolean) => void; reveal: (tookFocus: boolean) => void }
 }
@@ -55,7 +60,7 @@ export function attachDesktop(
   const pending = new Map<string, AbortController>()
   const startupController = new AbortController()
   let registeredAccelerators: string[] = []
-  let unavailableScreenshotShortcuts: ScreenshotAction[] = []
+  let unavailableShortcuts: GlobalShortcutAction[] = []
   let captureController: AbortController | null = null
   let capturedScreenshot: { token: string; image: NativeImage; timer: NodeJS.Timeout } | null = null
 
@@ -170,8 +175,9 @@ export function attachDesktop(
   })
   if (process.platform === 'darwin') {
     contents.on('before-input-event', (_event, input) => {
-      // Let the workspace handle Cmd+C without overriding Chromium's normal text copy.
+      // Let the workspace handle Cmd+C without overriding Chromium's normal text copy (only for a saved plain Cmd+C).
       contents.setIgnoreMenuShortcuts(Boolean(sessions.current()) && !settingsOpen &&
+        ['mod+c', 'cmd+c'].includes(preferences.settings.shortcuts.focusChat) &&
         input.meta && !input.control && !input.shift && !input.alt && input.key.toLowerCase() === 'c')
     })
   }
@@ -180,7 +186,7 @@ export function attachDesktop(
     const settingsWereOpen = settingsOpen
     settingsOpen = false
     applyWindowOpacity()
-    if (settingsWereOpen) syncScreenshotShortcuts()
+    if (settingsWereOpen) syncGlobalShortcuts()
   })
   window.on('closed', () => {
     startupController.abort()
@@ -280,21 +286,36 @@ export function attachDesktop(
     }
   }
 
-  function unregisterScreenshotShortcuts() {
+  function unregisterGlobalShortcuts() {
     for (const accelerator of registeredAccelerators) globalShortcut.unregister(accelerator)
     registeredAccelerators = []
   }
 
-  // Replaces only this window's screenshot shortcuts and reports any the OS refused.
-  function registerScreenshotShortcuts(shortcuts: ScreenshotShortcuts) {
-    unregisterScreenshotShortcuts()
-    const unavailable: ScreenshotAction[] = []
-    for (const action of screenshotActions) {
+  // A workspace shortcut from any app brings the window forward first, as the hide/show shortcut does.
+  function runWorkspaceShortcut(action: ShortcutAction) {
+    if (!trusted() || settingsOpen || captureController) return
+    captureWindows.bringForward(typingShortcuts.has(action))
+    contents.send('shortcutEvent', action)
+  }
+
+  // Replaces this window's system-wide shortcuts and reports any the OS refused.
+  function registerGlobalShortcuts(shortcuts: KeyboardShortcuts, screenshotShortcuts: ScreenshotShortcuts) {
+    unregisterGlobalShortcuts()
+    const bindings: [GlobalShortcutAction, string, () => void][] = [
+      ...screenshotActions.map((action): [GlobalShortcutAction, string, () => void] =>
+        [action, screenshotShortcuts[action], () => void captureScreenshot(action)]),
+      // Plain Ctrl/Cmd bindings left by an old release stay app-only so copy and editing keep working elsewhere.
+      ...shortcutActions.filter((action) => isGlobalShortcut(shortcuts[action]))
+        .map((action): [GlobalShortcutAction, string, () => void] =>
+          [action, shortcuts[action], () => runWorkspaceShortcut(action)])
+    ]
+    const unavailable: GlobalShortcutAction[] = []
+    for (const [action, shortcut, run] of bindings) {
       let registeredAny = false
-      for (const accelerator of toAccelerators(shortcuts[action])) {
+      for (const accelerator of toAccelerators(shortcut)) {
         let registered = false
         try {
-          registered = globalShortcut.register(accelerator, () => void captureScreenshot(action))
+          registered = globalShortcut.register(accelerator, run)
         } catch {
           registered = false
         }
@@ -306,16 +327,18 @@ export function attachDesktop(
     return unavailable
   }
 
-  unavailableScreenshotShortcuts = registerScreenshotShortcuts(preferences.settings.screenshotShortcuts)
-  if (unavailableScreenshotShortcuts.length) {
-    console.warn('Could not register screenshot shortcuts:', unavailableScreenshotShortcuts.join(', '))
+  unavailableShortcuts = registerGlobalShortcuts(preferences.settings.shortcuts, preferences.settings.screenshotShortcuts)
+  if (unavailableShortcuts.length) {
+    console.warn('Could not register global shortcuts:', unavailableShortcuts.join(', '))
   }
-  // Settings suspends the global shortcuts so their keys can be recorded instead of triggering captures.
-  function syncScreenshotShortcuts() {
-    if (settingsOpen) unregisterScreenshotShortcuts()
-    else unavailableScreenshotShortcuts = registerScreenshotShortcuts(preferences.settings.screenshotShortcuts)
+  // Settings suspends the global shortcuts so their keys can be recorded instead of triggering actions.
+  function syncGlobalShortcuts() {
+    if (settingsOpen) unregisterGlobalShortcuts()
+    else {
+      unavailableShortcuts = registerGlobalShortcuts(preferences.settings.shortcuts, preferences.settings.screenshotShortcuts)
+    }
   }
-  window.once('closed', unregisterScreenshotShortcuts)
+  window.once('closed', unregisterGlobalShortcuts)
 
   // Before a session starts, Setup briefly opens the microphone and system audio to prove both work.
   const probingSystemAudio = () => !sessions.current() && Date.now() < systemAudioProbeUntil
@@ -362,7 +385,7 @@ export function attachDesktop(
 
   handle('snapshot', z.void(), () => ({
     ...preferences, openAI: connectionStatus(), session: sessions.current(),
-    systemAudioSupported, unavailableScreenshotShortcuts
+    systemAudioSupported, unavailableShortcuts
   }))
   handle('openAIStatus', z.void(), async () => {
     await startup
@@ -372,7 +395,7 @@ export function attachDesktop(
   handle('setSettingsOpen', z.boolean(), (open) => {
     settingsOpen = open
     applyWindowOpacity()
-    syncScreenshotShortcuts()
+    syncGlobalShortcuts()
   })
   handle('saveSettings', settingsSchema, (settings) => {
     if (settings.model && settings.model !== preferences.settings.model &&
@@ -389,25 +412,29 @@ export function attachDesktop(
         if (key.startsWith('transcribe:')) controller.abort()
       }
     }
-    const previousShortcuts = preferences.settings.screenshotShortcuts
-    const changedActions = screenshotActions.filter((action) => settings.screenshotShortcuts[action] !== previousShortcuts[action])
+    const previous = preferences.settings
+    const changedActions: GlobalShortcutAction[] = [
+      ...screenshotActions.filter((action) => settings.screenshotShortcuts[action] !== previous.screenshotShortcuts[action]),
+      ...shortcutActions.filter((action) => settings.shortcuts[action] !== previous.shortcuts[action])
+    ]
     if (changedActions.length) {
-      const unavailable = registerScreenshotShortcuts(settings.screenshotShortcuts)
+      const unavailable = registerGlobalShortcuts(settings.shortcuts, settings.screenshotShortcuts)
       const refused = changedActions.filter((action) => unavailable.includes(action))
       if (refused.length) {
-        unavailableScreenshotShortcuts = registerScreenshotShortcuts(previousShortcuts)
-        if (settingsOpen) unregisterScreenshotShortcuts()
-        throw new UserError(`${refused.map((action) => describeShortcut(settings.screenshotShortcuts[action])).join(' and ')} ` +
+        unavailableShortcuts = registerGlobalShortcuts(previous.shortcuts, previous.screenshotShortcuts)
+        if (settingsOpen) unregisterGlobalShortcuts()
+        const shortcutsByAction: Record<GlobalShortcutAction, string> = { ...settings.shortcuts, ...settings.screenshotShortcuts }
+        throw new UserError(`${refused.map((action) => describeShortcut(shortcutsByAction[action])).join(' and ')} ` +
           'is unavailable. It may be used by the system or another app.')
       }
-      unavailableScreenshotShortcuts = unavailable
-      if (settingsOpen) unregisterScreenshotShortcuts()
+      unavailableShortcuts = unavailable
+      if (settingsOpen) unregisterGlobalShortcuts()
     }
     const next = { ...preferences, settings }
     savePreferences(next)
     preferences = next
     applyWindowSettings()
-    return { settings, unavailableScreenshotShortcuts }
+    return { settings, unavailableShortcuts }
   })
   handle('manageOpenAI', openAIActionSchema, async (input, signal) => {
     await startup
