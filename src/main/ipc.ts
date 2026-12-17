@@ -511,7 +511,7 @@ export function attachDesktop(
     systemAudioEnabled = true
     return true
   })
-  handle('transcribe', audioSchema, async ({ audio, source, requestId, timestamp, generation }, signal) => {
+  handle('transcribe', audioSchema, async ({ audio, source, requestId, timestamp, generation, preview }, signal) => {
     sessions.active()
     if (source === 'microphone' ? !micEnabled : !systemAudioEnabled) {
       throw new UserError(`Enable ${source === 'microphone' ? 'the microphone' : 'system audio'} before transcribing.`)
@@ -522,8 +522,9 @@ export function attachDesktop(
     if (!model || !catalog.speechModels.includes(model)) {
       throw new UserError('Choose an available transcription model in Settings.')
     }
+    // Previews return their whole text at once; streaming them would mix with the clip's final deltas.
     return transcribe(key, audio, model, signal, (text) => {
-      if (!signal.aborted && trusted()) {
+      if (!preview && !signal.aborted && trusted()) {
         contents.send('transcriptionDelta', { requestId, source, timestamp, generation, text })
       }
     })

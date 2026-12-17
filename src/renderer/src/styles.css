@@ -244,9 +244,10 @@
   .question-panel:focus-within { border-color: #67519e; }
   .question-panel textarea { flex: 1; height: auto; border: none; background: transparent; padding: 0; }
   .question-panel textarea:focus { box-shadow: none; }
-  .workspace .transcript-panel { flex-shrink: 0; display: flex; flex-direction: column; max-height: 160px; padding: 10px 14px; }
-  .transcript-list { min-height: 0; overflow: auto; }
-  .transcript-flow { color: #dfe0eb; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+  .workspace .transcript-panel { flex-shrink: 0; display: flex; flex-direction: column; padding: 10px 14px; }
+  .transcript-list { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .transcript-list::-webkit-scrollbar { display: none; }
+  .transcript-flow { color: #dfe0eb; font-size: 12px; line-height: 1.6; white-space: nowrap; }
   .transcript-phrase { display: inline; padding: 0 2px; border-radius: 4px; color: inherit; font: inherit; text-align: start; user-select: text; }
   .transcript-phrase:enabled:active { transform: none; }
   .transcript-phrase + .transcript-phrase { margin-inline-start: 2px; }

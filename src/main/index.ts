@@ -69,10 +69,16 @@ async function launch() {
     title: 'AI Interview Assistant', autoHideMenuBar: true,
     webPreferences
   })
+  window.setAlwaysOnTop(true, 'floating')
   if (isMac) {
-    window.setAlwaysOnTop(true, 'floating')
     // The app already uses macOS accessory activation; Spaces should not change that policy.
     window.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true })
+  } else {
+    // Windows can drop topmost after hide/show, minimize or another topmost window; re-apply without focusing.
+    const keepOnTop = () => {
+      if (!window.isDestroyed()) window.setAlwaysOnTop(true, 'floating')
+    }
+    for (const eventName of ['show', 'restore', 'blur'] as const) window.on(eventName as 'show', keepOnTop)
   }
   mainWindow = window
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

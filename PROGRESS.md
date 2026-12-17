@@ -8,6 +8,7 @@
 - Added persisted audio-device and transcription-model settings, plus explicit transcript review before adding text to a question.
 - Moved the microphone and system-audio icons into the header before the end-session button, which displays elapsed `MM:SS` from `00:00`.
 - Made the macOS window float above normal applications across desktop Spaces without activating it on launch or adding new settings.
+- Made the Windows window stay above other applications too (topmost re-applied on show, restore and blur). Not yet verified on a Windows machine.
 - Simplified the response panel and question controls while preserving the existing OpenAI answer request flow.
 - Added configurable workspace shortcuts. The focus default is Ctrl/Cmd+C when no text is selected; clearing a response does not cancel generation.
 - Simplified setup to one column with Start Session below the interview form. OpenAI configuration is available only in Settings.
@@ -49,6 +50,7 @@ The simplified Setup and Settings passed the Node 24 build and an isolated Elect
 - Preferences now include `screenshotShortcuts`; an older build will not read a preferences file saved by this version.
 
 - The current source changes passed TypeScript checking, but live microphone capture, device switching, macOS system-audio capture, Windows WASAPI loopback, and transcription require verification on target hardware and an authorized OpenAI project.
+- The transcript is a single line that follows the newest words. Clips now end at a 0.6-second pause instead of every 8 seconds, silent clips are not uploaded, and a phrase heard by both the microphone and system audio is shown once. During continuous speech a dimmed preview of the words so far is refreshed every 1.5 seconds; it is not true word-by-word streaming, and its real-world delay depends on OpenAI response time. The loudness threshold has not been tuned on Windows or with quiet microphones.
 - Microphone and System Audio turn on automatically once the session starts; either can be turned off or on again from its header icon. Access is checked at Start Session, and the OS prompts only the first time.
 - Windows loopback uses a primary display source to obtain the system-audio track. The video track is stopped immediately and no frames are stored or sent to OpenAI, but this implementation still uses Electron's display-capture path.
 - macOS system-audio capture requires macOS 14.2 or later and the one-time System Audio Recording permission (CoreAudio Tap, no picker). Verified on macOS 27.2 with Electron 45 that loopback returns a live `System audio` track without a picker, and that Start Session runs the access check and probe before creating the session. By design, sessions are refused on macOS older than 14.2 (no system audio), and the microphone is opened once before the session so a blocked Windows privacy setting is caught (not yet tested on Windows). Not yet verified: Windows, the first-time macOS prompts on a fresh install, and auto-enabled transcription with a live OpenAI key. macOS may require an app restart after granting Screen Recording.

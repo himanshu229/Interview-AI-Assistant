@@ -103,6 +103,8 @@ export interface AudioTranscript {
   text: string
   generation: number
   isFinal: boolean
+  // Text from a clip that is still being spoken; the clip's final text replaces it.
+  preview?: boolean
 }
 
 export interface TranscriptionDelta {
@@ -162,6 +164,7 @@ export interface Commands {
     requestId: string
     timestamp: number
     generation: number
+    preview: boolean
   }, string]
   analyzeScreenshot: [{ token: string; requestId: string }, void]
   finishSelection: [SelectionRect | null, void]

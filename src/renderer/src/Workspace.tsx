@@ -20,11 +20,25 @@ function upsertTranscript(
 ) {
   const existing = transcripts.find((entry) => entry.id === incoming.id)
   if (existing?.isFinal) return transcripts
+  // Final streamed text replaces a preview instead of being appended to it.
   const transcript = existing
-    ? { ...existing, ...incoming, text: appendDelta ? existing.text + incoming.text : incoming.text }
+    ? {
+        ...existing, ...incoming, preview: incoming.preview === true,
+        text: appendDelta && !existing.preview ? existing.text + incoming.text : incoming.text
+      }
     : incoming
   return [...transcripts.filter((entry) => entry.id !== incoming.id), transcript]
     .toSorted((a, b) => a.timestamp - b.timestamp)
+}
+
+const normalizedSpeech = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+// The microphone often hears the speakers, so the same phrase can arrive from both sources.
+// A finished phrase that matches one from the other source a few seconds apart is dropped.
+function isEcho(transcripts: readonly AudioTranscript[], incoming: AudioTranscript) {
+  const text = normalizedSpeech(incoming.text)
+  return !!text && transcripts.some((entry) => entry.isFinal && entry.source !== incoming.source &&
+    Math.abs(entry.timestamp - incoming.timestamp) <= 8_000 && normalizedSpeech(entry.text) === text)
 }
 
 const TranscriptPanel = memo(function TranscriptPanel({ transcripts, settingsOpen, answering, emptyMessage, onAdd }: {
@@ -37,9 +51,10 @@ const TranscriptPanel = memo(function TranscriptPanel({ transcripts, settingsOpe
   const list = useRef<HTMLDivElement>(null)
   const followLatest = useRef(true)
 
+  // The transcript is one line: keep the newest words in view and let older ones slide off the left.
   useEffect(() => {
     const panel = list.current
-    if (!settingsOpen && panel && followLatest.current) panel.scrollTop = panel.scrollHeight
+    if (!settingsOpen && panel && followLatest.current) panel.scrollLeft = panel.scrollWidth
   }, [transcripts, settingsOpen])
 
   return (
@@ -47,9 +62,9 @@ const TranscriptPanel = memo(function TranscriptPanel({ transcripts, settingsOpe
       {transcripts.length ? (
         <div className="transcript-list" ref={list} tabIndex={0} aria-label="Transcript entries"
           onScroll={({ currentTarget }) => {
-            followLatest.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 16
+            followLatest.current = currentTarget.scrollWidth - currentTarget.scrollLeft - currentTarget.clientWidth < 16
           }}>
-          {/* One continuous paragraph; clicking a finished phrase still adds it to the question. */}
+          {/* One continuous line; clicking a finished phrase still adds it to the question. */}
           <p className="transcript-flow">
             {transcripts.map((transcript) => (
               <button type="button" key={transcript.id}
@@ -177,7 +192,9 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
 
   const addTranscript = useCallback((transcript: AudioTranscript) => {
     if (transcript.generation !== transcriptGenerationRef.current) return
-    setTranscripts((previous) => upsertTranscript(previous, transcript))
+    setTranscripts((previous) => isEcho(previous, transcript) || (transcript.isFinal && !transcript.text.trim())
+      ? previous.filter((entry) => entry.id !== transcript.id)
+      : upsertTranscript(previous, transcript))
   }, [])
 
   const audioError = useCallback((message: string) => setError(message), [])

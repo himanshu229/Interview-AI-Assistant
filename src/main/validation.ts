@@ -158,7 +158,8 @@ export const audioSchema = z.strictObject({
   source: z.enum(['microphone', 'system']),
   requestId: z.uuid(),
   timestamp: z.number().int().nonnegative(),
-  generation: z.number().int().nonnegative()
+  generation: z.number().int().nonnegative(),
+  preview: z.boolean()
 })
 
 export const screenshotRequestSchema = z.strictObject({
