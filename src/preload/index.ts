@@ -18,6 +18,7 @@ function subscribe<T>(channel: string, listener: (payload: T) => void) {
 
 const desktop: Desktop = {
   snapshot: command('snapshot'),
+  setSettingsOpen: command('setSettingsOpen'),
   saveSettings: command('saveSettings'),
   openAIStatus: command('openAIStatus'),
   manageOpenAI: command('manageOpenAI'),
@@ -30,6 +31,7 @@ const desktop: Desktop = {
   stopSpeech: command('stopSpeech'),
   closeWindow: command('closeWindow'),
   onSession: (listener) => subscribe('sessionChanged', listener),
+  onTokenUsage: (listener) => subscribe('tokenUsageChanged', listener),
   onDelta: (listener) => subscribe('answerDelta', listener)
 }
 

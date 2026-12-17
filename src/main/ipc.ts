@@ -18,6 +18,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   const contents = window.webContents
   const trusted = () => !contents.isDestroyed() && contents.getURL() === entry
   let preferences = initialPreferences
+  let settingsOpen = false
   type Connected = { status: 'connected'; key: string; catalog: Awaited<ReturnType<typeof fetchModels>> }
   let openAI: Exclude<OpenAIConnection, { status: 'connected' }> | Connected = { status: 'checking' }
   let micEnabled = false
@@ -91,7 +92,11 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     if (session?.status !== 'running') stopSessionWork()
     if (trusted()) contents.send('sessionChanged', session)
   })
-  contents.on('did-start-loading', stopSessionWork)
+  contents.on('did-start-loading', () => {
+    stopSessionWork()
+    settingsOpen = false
+    applyWindowOpacity()
+  })
   window.on('closed', () => {
     startupController.abort()
     pending.forEach((controller) => controller.abort())
@@ -106,7 +111,31 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     if (choice !== 1) event.preventDefault()
   })
 
-  window.setContentProtection(preferences.settings.protectWindow)
+  function applyWindowSettings() {
+    window.setContentProtection(preferences.settings.protectWindow)
+    applyWindowOpacity()
+  }
+
+  function applyWindowOpacity() {
+    window.setOpacity(settingsOpen ? 1 : preferences.settings.windowOpacity / 100)
+  }
+
+  function recordTokens(tokens: number | undefined) {
+    if (tokens === undefined || tokens === 0) return
+    const tokensUsed = preferences.tokensUsed + tokens
+    if (!Number.isSafeInteger(tokens) || tokens < 0 || !Number.isSafeInteger(tokensUsed)) {
+      throw new UserError('Could not record the token count reported by OpenAI.')
+    }
+    preferences = { ...preferences, tokensUsed }
+    if (trusted()) contents.send('tokenUsageChanged', tokensUsed)
+    try {
+      savePreferences(preferences)
+    } catch (error) {
+      throw new UserError('Could not save token usage to disk. Check local disk space and permissions.', { cause: error })
+    }
+  }
+
+  applyWindowSettings()
   contents.session.setPermissionCheckHandler((sender, permission, _origin, details) => {
     if (sender !== contents || !trusted() || !details.isMainFrame) return false
     if (permission === 'media') return micEnabled && details.mediaType === 'audio'
@@ -127,6 +156,10 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     return connectionStatus()
   })
   handle('closeWindow', z.void(), () => window.close())
+  handle('setSettingsOpen', z.boolean(), (open) => {
+    settingsOpen = open
+    applyWindowOpacity()
+  })
   handle('saveSettings', settingsSchema, (settings) => {
     if (settings.model && settings.model !== preferences.settings.model &&
         (openAI.status !== 'connected' || !openAI.catalog.text.includes(settings.model))) {
@@ -135,7 +168,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     const next = { ...preferences, settings }
     savePreferences(next)
     preferences = next
-    window.setContentProtection(settings.protectWindow)
+    applyWindowSettings()
     return settings
   })
   handle('manageOpenAI', openAIActionSchema, async (input, signal) => {
@@ -174,7 +207,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     const { config } = sessions.running()
     const { key, catalog } = requireConnection()
     if (!catalog.text.includes(preferences.settings.model)) throw new UserError('Choose an available model in Settings.')
-    return answer(key, question, config, preferences.settings, signal, (text) => {
+    return answer(key, question, config, preferences.settings, signal, recordTokens, (text) => {
       if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
     })
   })
@@ -206,7 +239,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     if (!micEnabled) throw new UserError('Enable the microphone before transcribing.')
     const { key, catalog } = requireConnection()
     if (!catalog.speech) throw new UserError('No transcription model is available to this key.')
-    return transcribe(key, audio, catalog.speech, signal)
+    return transcribe(key, audio, catalog.speech, signal, recordTokens)
   })
   handle('speak', z.string().trim().min(1).max(maxSpeechLength), (text, signal) => {
     sessions.running()

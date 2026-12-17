@@ -28,6 +28,7 @@ The main process creates a fixed-size 620 × 580 window in logical pixels and di
 | Commands | Main-process responsibility |
 | --- | --- |
 | `snapshot`, `saveSettings` | Return non-key application state; validate and persist preferences |
+| `setSettingsOpen` | Use full opacity for Settings and restore saved opacity for Setup and Session |
 | `openAIStatus`, `manageOpenAI` | Return startup status; validate and save a new key, retry a failed reconnect, or confirm deletion |
 | `startSession`, `controlSession` | Persist setup; start, pause, resume or end the current session |
 | `ask` | Combine trusted session state with one question and stream text tagged with its request ID |
@@ -35,7 +36,7 @@ The main process creates a fixed-size 620 × 580 window in logical pixels and di
 | `speak`, `stopSpeech` | Generate local speech or abort pending synthesis |
 | `closeWindow` | Close the window, confirming first if a session is open |
 
-The main process returns a success value or a safe error description. Preload converts failed replies to rejected promises. Provider and OS exceptions are not sent to the UI. State changes use `sessionChanged`; text fragments use `answerDelta`.
+The main process returns a success value or a safe error description. Preload converts failed replies to rejected promises. Raw provider and OS exceptions are not sent to the UI; OpenAI messages are redacted before display. Session changes and answer fragments use `sessionChanged` and `answerDelta`. `tokenUsageChanged` updates the local cumulative count in Settings.
 
 ## Session lifecycle
 
@@ -54,9 +55,9 @@ The main process returns a success value or a safe error description. Preload co
 
 [Storage](./src/main/storage.ts) sends key material to the macOS [vault helper](./src/main/native/key-vault.swift) over process pipes, never arguments or the environment. The helper uses Secure Enclave P-256 key agreement, HKDF-SHA256 and AES-GCM; only an opaque hardware-wrapped private key, the ephemeral public key and authenticated ciphertext are saved. It does not save to Keychain. Windows uses Electron `safeStorage` with DPAPI. There is no plaintext fallback; these measures protect stored files, not against malicious software running with the same account privileges on an unlocked device. Non-secret preferences are stored separately.
 
-[OpenAI integration](./src/main/openai.ts) constructs the client in main with an explicit OpenAI endpoint, bounded timeouts, no automatic retries and SDK logging off. Model discovery uses the account's model list. Family filters exclude known non-text or incompatible variants; a changed selection must come from the retrieved list. The list does not fully describe endpoint capabilities. Temperature is sent only for recognized sampling-capable families.
+[OpenAI integration](./src/main/openai.ts) constructs the client in main with an explicit OpenAI endpoint and bounded timeouts. SDK retries and logging are off; the app logs only credential-redacted error metadata and backs off only for explicit temporary rate limits before any answer text is shown. Model discovery uses the account's model list. Family filters exclude known non-text or incompatible variants; a changed selection must come from the retrieved list. The list does not fully describe endpoint capabilities. Temperature is sent only for recognized sampling-capable families.
 
-Each submission uses the Responses API with streaming and `store: false`. Instructions specify the style, formats, role, relevant company context, natural-language preference, code formatting and user instructions. No previous questions are included. Completed, incomplete, refused, interrupted and failed streams are handled. `store: false` is not a promise about OpenAI's broader data retention policies.
+Each submission uses the Responses API with streaming and `store: false`. Instructions specify answer length and style, company and job description context, natural language, technical defaults, code on request, and STAR for scenario or behavioral questions. No previous questions are included. Completed, incomplete, refused, interrupted and failed streams are handled. `store: false` is not a promise about OpenAI's broader data retention policies.
 
 ## Audio
 

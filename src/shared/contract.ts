@@ -1,21 +1,19 @@
-export const formats = [
-  'Short Answer',
-  'Detailed Answer',
-  'Technical Answer',
-  'Code With Explanation'
-] as const
+export const responseLengths = ['Short', 'Balanced', 'Detailed'] as const
 export const styles = ['Direct', 'Structured', 'Example-led'] as const
 export const shortcutKeys = ['F', 'J', 'K', 'L', 'M', 'P', 'Q', 'T'] as const
 export const maxQuestionLength = 12_000
 export const maxInstructionsLength = 4_000
+export const maxJobDescriptionLength = 8_000
 export const maxSpeechLength = 1_500
+export const minWindowOpacity = 40
+export const defaultWindowOpacity = 80
 
 export interface SessionConfig {
   company: string
   position: string
   instructions: string
-  formats: (typeof formats)[number][]
-  natural: boolean
+  jobDescription: string
+  responseLength: (typeof responseLengths)[number]
 }
 
 export interface Settings {
@@ -26,19 +24,23 @@ export interface Settings {
   focusKey: (typeof shortcutKeys)[number]
   pauseKey: (typeof shortcutKeys)[number]
   protectWindow: boolean
+  windowOpacity: number
+  natural: boolean
+  tokenBudget: number | null
 }
 
 export const initialConfig: SessionConfig = {
   company: '',
   position: '',
   instructions: '',
-  formats: ['Detailed Answer'],
-  natural: true
+  jobDescription: '',
+  responseLength: 'Balanced'
 }
 
 export interface Preferences {
   config: SessionConfig | null
   settings: Settings
+  tokensUsed: number
 }
 
 export interface Session {
@@ -75,6 +77,7 @@ export interface AnswerDelta {
 
 export interface Commands {
   snapshot: [void, Snapshot]
+  setSettingsOpen: [boolean, void]
   saveSettings: [Settings, Settings]
   openAIStatus: [void, OpenAIConnection]
   manageOpenAI: [OpenAIAction, OpenAIConnection]
@@ -94,5 +97,6 @@ export type Desktop = {
   [K in keyof Commands]: (payload: Commands[K][0]) => Promise<Commands[K][1]>
 } & {
   onSession: (listener: (session: Session | null) => void) => () => void
+  onTokenUsage: (listener: (tokensUsed: number) => void) => () => void
   onDelta: (listener: (delta: AnswerDelta) => void) => () => void
 }

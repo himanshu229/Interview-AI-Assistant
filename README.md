@@ -6,14 +6,14 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 
 ## Phase 1 features
 
-- Save the company, position, instructions, one or more response formats and natural-language preference on this device.
+- Save the company, position, job description, instructions and Short, Balanced or Detailed response length. Scenario answers use STAR; code and explanations are included when requested.
 - Start a session with no time limit. Pause, resume or end it yourself.
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
 - Dictate with a selected microphone, monitor input level, edit the transcript, then submit it yourself.
 - Read an answer aloud with a local system voice, playback volume and an output selector where available.
-- Connect to OpenAI from Settings, load available models on launch, adjust AI preferences and configure in-app shortcuts.
+- Connect to OpenAI from Settings, load available models on launch, set a local token budget, and adjust AI preferences and shortcuts.
 - Use a fixed 620 × 580 window with a Settings gear and Close in the title bar.
-- Minimize and restore normally, use the system tray/menu bar and opt into OS window capture protection.
+- Minimize and restore normally, use the system tray/menu bar, and adjust the window opacity and OS capture protection.
 
 ## Install and run from source
 
@@ -32,7 +32,7 @@ npm run build
 npm start
 ```
 
-In **Settings**, paste your key into the password field and select **Connect**. The app verifies the key before saving it and reconnects automatically on launch. After connecting, choose a model and click **Save changes**. Use **Delete key** to remove or rotate the key. macOS uses Secure Enclave on supported Macs, not Keychain; Windows uses DPAPI. You can start a session without a key.
+In **Settings**, paste your key into the password field and select **Connect**. The app verifies the key before saving it and reconnects automatically on launch. Choose a model after connecting; preferences save automatically. Use **Delete key** to remove or rotate the key. macOS uses Secure Enclave on supported Macs, not Keychain; Windows uses DPAPI. You can start a session without a key.
 
 ## Commands
 
@@ -52,6 +52,6 @@ Installers go into `release/`. Installed applications include Electron's runtime
 
 Electron, Electron Builder, electron-vite, React, TypeScript, Tailwind CSS, Lucide React, Zustand, Zod, the OpenAI SDK, React Markdown and Highlight.js. Inter is bundled locally.
 
-Only record with consent. The app does not capture system audio, hide its process or circumvent monitoring. Capture protection is not a guarantee; minimize the app or share a specific window instead. Do not put secrets into interview fields.
+Only record with consent. The app does not capture system audio, hide its process or circumvent monitoring. Capture protection is not a guarantee; minimize the app or share a different window instead. Do not put secrets into interview fields. If you enter a job description, it is saved locally and sent to OpenAI with answer requests.
 
 [Setup and packaging](./SETUP.md) · [Architecture](./ARCHITECTURE.md) · [Implementation and file map](./IMPLEMENTATION.md) · [Progress and limitations](./PROGRESS.md)

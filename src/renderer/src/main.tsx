@@ -10,7 +10,7 @@ import type { Session } from '../../shared/contract'
 import './styles.css'
 
 function TitleBar({ session }: { session: Session | null }) {
-  const { showSettings, settingsOpen, report } = useApp()
+  const { showSettings, settingsOpen, settingsSaving, report } = useApp()
   return (
     <header className="title-bar">
       <div className="brand"><img src={logo} alt="" width="29" height="29" />AI Interview Assistant</div>
@@ -25,7 +25,7 @@ function TitleBar({ session }: { session: Session | null }) {
           <SettingsIcon size={17} />
         </IconButton>
         <div className="window-controls">
-          <IconButton title="Close window" className="close"
+          <IconButton title="Close window" className="close" disabled={settingsSaving}
             onClick={() => window.desktop.closeWindow().catch(report)}><X size={17} /></IconButton>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
-  formats, maxInstructionsLength, maxQuestionLength, shortcutKeys, styles
+  defaultWindowOpacity, initialConfig, maxInstructionsLength, maxJobDescriptionLength,
+  maxQuestionLength, minWindowOpacity, responseLengths, shortcutKeys, styles
 } from '../shared/contract'
 import type { Preferences, SessionConfig, Settings } from '../shared/contract'
 
@@ -9,13 +10,23 @@ export class UserError extends Error {}
 export const apiKeySchema = z.string().max(512).trim()
   .regex(/^[\x21-\x7e]{8,512}$/, 'Enter a valid OpenAI API key without spaces.')
 
-export const configSchema = z.strictObject({
+const configFields = {
   company: z.string().trim().min(1, 'Enter a company name.').max(120),
   position: z.string().trim().min(1, 'Enter a position.').max(120),
-  instructions: z.string().trim().max(maxInstructionsLength),
-  formats: z.array(z.enum(formats)).min(1, 'Select at least one response format.')
-    .max(formats.length).refine((list) => new Set(list).size === list.length, 'Select each format once.'),
-  natural: z.boolean()
+  instructions: z.string().trim().max(maxInstructionsLength)
+}
+
+export const configSchema = z.strictObject({
+  ...configFields,
+  jobDescription: z.string().trim().max(maxJobDescriptionLength),
+  responseLength: z.enum(responseLengths)
+})
+
+const legacyConfigSchema = z.strictObject({
+  ...configFields,
+  formats: z.array(z.enum(['Short Answer', 'Detailed Answer', 'Technical Answer', 'Code With Explanation'])).min(1).max(4),
+  natural: z.boolean(),
+  minutes: z.int().optional()
 })
 
 const textFamily = /^(?:ft:)?(?:gpt-(?:4(?:o|\.1)|(?:[5-9]|\d{2,})(?:\.\d+)?)|o[1-9]\d*)(?:-|:|$)/
@@ -32,21 +43,41 @@ const settingsFields = z.strictObject({
   style: z.enum(styles),
   focusKey: z.enum(shortcutKeys),
   pauseKey: z.enum(shortcutKeys),
-  protectWindow: z.boolean()
+  protectWindow: z.boolean(),
+  windowOpacity: z.int().min(minWindowOpacity).max(100),
+  natural: z.boolean(),
+  tokenBudget: z.int().positive().nullable()
 })
-const distinctShortcuts = (settings: Settings) => settings.focusKey !== settings.pauseKey
+const distinctShortcuts = (settings: Pick<Settings, 'focusKey' | 'pauseKey'>) => settings.focusKey !== settings.pauseKey
 const shortcutError = 'Choose different shortcuts.'
 
 export const settingsSchema = settingsFields.refine(distinctShortcuts, shortcutError)
 
 export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
-  // Accept the retired field only when reading preferences from older versions.
-  config: configSchema.extend({ minutes: z.int().optional() })
-    .transform(({ minutes: _legacyMinutes, ...config }): SessionConfig => config)
-    .nullable(),
-  settings: settingsFields.extend({ windowWidth: z.int().optional(), windowHeight: z.int().optional() })
-    .transform(({ windowWidth: _legacyWidth, windowHeight: _legacyHeight, ...settings }): Settings => settings)
-    .pipe(settingsSchema)
+  config: z.union([configSchema, legacyConfigSchema]).nullable(),
+  settings: settingsFields.extend({
+    windowWidth: z.int().optional(),
+    windowHeight: z.int().optional(),
+    windowOpacity: settingsFields.shape.windowOpacity.default(defaultWindowOpacity),
+    natural: settingsFields.shape.natural.optional(),
+    tokenBudget: settingsFields.shape.tokenBudget.default(null)
+  }).refine(distinctShortcuts, shortcutError),
+  tokensUsed: z.int().nonnegative().default(0)
+}).transform(({ config, settings, tokensUsed }): Preferences => {
+  const { windowWidth: _legacyWidth, windowHeight: _legacyHeight, natural, ...windowSettings } = settings
+  let sessionConfig: SessionConfig | null = config && 'responseLength' in config ? config : null
+  if (config && 'formats' in config) {
+    sessionConfig = {
+      ...initialConfig, company: config.company, position: config.position, instructions: config.instructions,
+      responseLength: config.formats.includes('Detailed Answer') ? 'Detailed'
+        : config.formats.includes('Short Answer') ? 'Short' : initialConfig.responseLength
+    }
+  }
+  return {
+    config: sessionConfig,
+    settings: { ...windowSettings, natural: natural ?? (config && 'natural' in config ? config.natural : true) },
+    tokensUsed
+  }
 })
 
 export const questionSchema = z.strictObject({

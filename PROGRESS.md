@@ -9,6 +9,7 @@
 - Simplified setup to one column with Start Session below the interview form. OpenAI configuration is available only in Settings.
 - Locked the window to 620 × 580. Removed the saved size controls and left only the Settings gear and Close in the title bar.
 - Replaced the native key dialog and manual connection test with inline key entry, validation before saving, and automatic reconnection on launch. macOS now stores the key using Secure Enclave without accessing the old Keychain credential.
+- Added a local token budget, Short/Balanced/Detailed answer lengths, job-description context, and default STAR formatting for scenarios. Moved natural language to Settings and added adjustable window opacity.
 - Configured Electron Builder for macOS and Windows. Added the setup, architecture and implementation guides.
 
 ## Local verification
@@ -26,6 +27,8 @@ On Apple silicon, the Swift helper encrypted and decrypted a non-secret fixture 
 Both installers were generated in `release/`. The macOS arm64 DMG passed `hdiutil verify`; macOS reported the packaged app finished launching. The Windows installer was identified as NSIS with an x64 application payload. Both application archives include the compiled main, preload, renderer and runtime dependencies.
 
 No test files, suites or mock AI answers were added to the app.
+
+The Node 24 build passed. An isolated Electron run verified the 620 × 580 setup layout, preference migration, the 80% default opacity and its saved override, and persistence of 310 reported tokens used / 690 remaining against a 1,000-token budget. The OpenAI responses were local fixtures; live quota and actual sharing-app capture behavior were not tested.
 
 ## Known limitations and pending work
 

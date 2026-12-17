@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { defaultWindowOpacity } from '../shared/contract'
 import type { Preferences } from '../shared/contract'
 import { apiKeySchema, preferencesSchema, UserError } from './validation'
 
@@ -26,9 +27,11 @@ export function loadPreferences(): Preferences {
   if (!existsSync(preferencesPath())) {
     return {
       config: null,
+      tokensUsed: 0,
       settings: {
         model: '', temperature: 0.6, maxTokens: 2048, style: 'Direct',
-        focusKey: 'K', pauseKey: 'P', protectWindow: false
+        focusKey: 'K', pauseKey: 'P', protectWindow: true, windowOpacity: defaultWindowOpacity,
+        natural: true, tokenBudget: null
       }
     }
   }
