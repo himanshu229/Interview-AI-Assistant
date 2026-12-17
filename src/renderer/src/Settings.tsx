@@ -1,49 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Keyboard, KeyRound, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { minWindowOpacity, shortcutKeys } from '../../shared/contract'
+import { Keyboard, KeyRound, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { minWindowOpacity } from '../../shared/contract'
 import type { OpenAIAction, Settings as AppSettings, Snapshot } from '../../shared/contract'
 import { messageOf, useApp } from './store'
 import { CheckBox, ErrorNotice, Heading, Select, Spinner } from './ui'
-
-function Choice<T extends string>({ options, current, change }: {
-  options: readonly T[]; current: T; change: (option: T) => void
-}) {
-  return (
-    <Select value={current} onChange={(event) => {
-      const option = options[event.target.selectedIndex]
-      if (option !== undefined) change(option)
-    }}>
-      {options.map((option) => <option key={option}>{option}</option>)}
-    </Select>
-  )
-}
-
-function NumberPreference({ value, min, max, onChange, onInvalid }: {
-  value: number
-  min: number
-  max: number
-  onChange: (value: number) => void
-  onInvalid: (message: string) => void
-}) {
-  const [uncommitted, setUncommitted] = useState<string | null>(null)
-  return (
-    <input type="number" min={min} max={max} step={1} required
-      value={uncommitted ?? value} aria-invalid={uncommitted !== null}
-      onChange={({ currentTarget: field }) => {
-        if (!field.validity.valid) {
-          setUncommitted(field.value)
-          return
-        }
-        setUncommitted(null)
-        onChange(field.valueAsNumber)
-      }}
-      onBlur={({ currentTarget: field }) => {
-        if (!field.validity.valid) onInvalid(field.validationMessage)
-        setUncommitted(null)
-      }} />
-  )
-}
 
 export function Settings({ snapshot }: { snapshot: Snapshot }) {
   const { update, showSettings } = useApp()
@@ -53,13 +14,12 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
   const latest = useRef(snapshot.settings)
   const committed = useRef(snapshot.settings)
   const pendingSave = useRef<Promise<boolean> | null>(null)
-  const back = useRef<HTMLButtonElement>(null)
+  const page = useRef<HTMLElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const { openAI } = snapshot
   const selectedModel = openAI.status === 'connected' && openAI.models.includes(draft.model) ? draft.model : ''
-  const modifier = snapshot.isMac ? 'Cmd' : 'Ctrl'
 
-  useEffect(() => { back.current?.focus() }, [])
+  useEffect(() => { page.current?.focus() }, [])
 
   async function savePending() {
     try {
@@ -81,10 +41,6 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
   function changeSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
     if (latest.current[key] === value) return
     const next = { ...latest.current, [key]: value }
-    if (next.focusKey === next.pauseKey) {
-      setError('Choose different keyboard shortcuts.')
-      return
-    }
     setError('')
     latest.current = next
     setDraft(next)
@@ -105,6 +61,7 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
   async function manageOpenAI(action: OpenAIAction) {
     if (busy) return
     setBusy(action.action)
+    useApp.setState({ openAIBusy: true })
     setError('')
     try {
       const connection = await window.desktop.manageOpenAI(action)
@@ -113,6 +70,7 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
       setError(messageOf(error))
     } finally {
       setBusy(null)
+      useApp.setState({ openAIBusy: false })
     }
   }
 
@@ -126,33 +84,21 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
   }
 
   return (
-    <main className="page settings-page" aria-label="Settings" onKeyDown={(event) => {
+    <main className="page settings-page" aria-label="Settings" ref={page} tabIndex={-1} onKeyDown={(event) => {
       if (event.key === 'Escape') void goBack()
     }}>
-      <div className="page-heading">
-        <button type="button" ref={back} className="icon-button secondary" disabled={!!busy}
-          title="Back" aria-label="Back" onClick={goBack}>
-          <ArrowLeft size={18} />
-        </button>
-      </div>
       <ErrorNotice message={error} dismiss={() => setError('')} />
       <div className="settings-grid">
         <section className="panel settings-panel">
           <Heading icon={SlidersHorizontal}>Settings</Heading>
-          <div className="two-fields">
-            <label>Max response tokens
-              <NumberPreference min={64} max={16384} value={draft.maxTokens}
-                onChange={(tokens) => changeSetting('maxTokens', tokens)} onInvalid={setError} />
-            </label>
-            <label>Screen opacity
-              <span className="flex items-center gap-4">
-                <input type="range" min={minWindowOpacity} max={100} value={draft.windowOpacity}
-                  aria-valuetext={`${draft.windowOpacity}%`}
-                  onChange={(event) => changeSetting('windowOpacity', event.target.valueAsNumber)} />
-                <output>{draft.windowOpacity}%</output>
-              </span>
-            </label>
-          </div>
+          <label>Screen opacity
+            <span className="flex items-center gap-4">
+              <input type="range" min={minWindowOpacity} max={100} value={draft.windowOpacity}
+                aria-valuetext={`${draft.windowOpacity}%`}
+                onChange={(event) => changeSetting('windowOpacity', event.target.valueAsNumber)} />
+              <output>{draft.windowOpacity}%</output>
+            </span>
+          </label>
           <label className="toggle-row">
             <span>Invisible<small>Not guaranteed during screen sharing.</small></span>
             <CheckBox toggle checked={draft.protectWindow}
@@ -162,16 +108,6 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
         <section className="panel settings-panel shortcuts">
           <Heading icon={Keyboard}>Keyboard shortcuts</Heading>
           <div>Submit question <kbd>Enter</kbd></div>
-          <div>Insert new line <kbd>Shift + Enter</kbd></div>
-          {(['focusKey', 'pauseKey'] as const).map((key) => (
-            <label key={key}>
-              {key === 'focusKey' ? 'Focus question' : 'Pause or resume'}
-              <span className="flex items-center gap-1.5">
-                <kbd>{modifier} + Shift</kbd>
-                <Choice options={shortcutKeys} current={draft[key]} change={(letter) => changeSetting(key, letter)} />
-              </span>
-            </label>
-          ))}
         </section>
         <section className="panel settings-panel">
           <Heading icon={KeyRound}>OpenAI connection</Heading>

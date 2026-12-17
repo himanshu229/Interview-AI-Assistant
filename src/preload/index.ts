@@ -23,7 +23,7 @@ const desktop: Desktop = {
   openAIStatus: command('openAIStatus'),
   manageOpenAI: command('manageOpenAI'),
   startSession: command('startSession'),
-  controlSession: command('controlSession'),
+  endSession: command('endSession'),
   ask: command('ask'),
   microphone: command('microphone'),
   transcribe: command('transcribe'),

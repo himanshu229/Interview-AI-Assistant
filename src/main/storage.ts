@@ -28,8 +28,7 @@ export function loadPreferences(): Preferences {
     return {
       config: null,
       settings: {
-        model: '', maxTokens: 2048, style: 'Structured',
-        focusKey: 'K', pauseKey: 'P', protectWindow: true, windowOpacity: defaultWindowOpacity,
+        model: '', style: 'Script + bullets', protectWindow: false, windowOpacity: defaultWindowOpacity,
         natural: true
       }
     }

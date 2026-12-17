@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { Settings as SettingsIcon, X } from 'lucide-react'
+import { ArrowLeft, Settings as SettingsIcon, X } from 'lucide-react'
 import { connectDesktop, useApp } from './store'
 import { ErrorNotice, IconButton, Spinner } from './ui'
 import { Setup } from './Setup'
@@ -10,7 +10,7 @@ import type { Session } from '../../shared/contract'
 import './styles.css'
 
 function TitleBar({ session }: { session: Session | null }) {
-  const { showSettings, settingsOpen, settingsSaving, report } = useApp()
+  const { showSettings, settingsOpen, settingsSaving, openAIBusy, report } = useApp()
   return (
     <header className="title-bar">
       <div className="brand"><img src={logo} alt="" width="29" height="29" />AI Interview Assistant</div>
@@ -20,10 +20,15 @@ function TitleBar({ session }: { session: Session | null }) {
         </div>
       )}
       <div className="ml-auto flex items-center gap-3">
-        <IconButton className={settingsOpen ? 'selected' : ''}
-          disabled={settingsOpen} onClick={() => showSettings(true)} title="Settings">
-          <SettingsIcon size={17} />
-        </IconButton>
+        {settingsOpen ? (
+          <IconButton title="Back from Settings" disabled={settingsSaving || openAIBusy} onClick={() => showSettings(false)}>
+            <ArrowLeft size={17} />
+          </IconButton>
+        ) : (
+          <IconButton title="Settings" onClick={() => showSettings(true)}>
+            <SettingsIcon size={17} />
+          </IconButton>
+        )}
         <div className="window-controls">
           <IconButton title="Close window" className="close" disabled={settingsSaving}
             onClick={() => window.desktop.closeWindow().catch(report)}><X size={17} /></IconButton>
@@ -45,7 +50,7 @@ function App() {
       {error && <div className="app-error"><ErrorNotice message={error} dismiss={() => report(null)} /></div>}
       <div className="screen" hidden={settingsOpen}>
         {session
-          ? <Workspace key={session.id} session={session} snapshot={snapshot} />
+          ? <Workspace key={session.id} snapshot={snapshot} />
           : <Setup savedConfig={snapshot.config} defaults={snapshot.settings} />}
       </div>
       {settingsOpen && <div className="screen"><Settings snapshot={snapshot} /></div>}

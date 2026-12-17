@@ -1,17 +1,16 @@
 export const responseLengths = ['Short', 'Balanced', 'Detailed'] as const
-export const styles = ['Direct', 'Structured', 'Example-led'] as const
+export const styles = ['Bullet points', 'Script + bullets', 'Full script'] as const
 export const styleDescriptions: Record<(typeof styles)[number], string> = {
-  Direct: 'Leads with the answer.',
-  Structured: 'Organizes the answer into steps, bullets, or sections.',
-  'Example-led': 'Starts with a practical example, then explains the idea.'
+  'Bullet points': 'Concise talking points to glance at.',
+  'Script + bullets': 'Key bullets with conversational sentences.',
+  'Full script': 'Word-for-word paragraphs to speak.'
 }
-export const shortcutKeys = ['F', 'J', 'K', 'L', 'M', 'P', 'Q', 'T'] as const
 export const maxQuestionLength = 12_000
 export const maxInstructionsLength = 4_000
 export const maxJobDescriptionLength = 8_000
 export const maxSpeechLength = 1_500
 export const minWindowOpacity = 40
-export const defaultWindowOpacity = 80
+export const defaultWindowOpacity = 90
 
 export interface SessionConfig {
   company: string
@@ -23,10 +22,7 @@ export interface SessionConfig {
 
 export interface Settings {
   model: string
-  maxTokens: number
   style: (typeof styles)[number]
-  focusKey: (typeof shortcutKeys)[number]
-  pauseKey: (typeof shortcutKeys)[number]
   protectWindow: boolean
   windowOpacity: number
   natural: boolean
@@ -52,7 +48,6 @@ export interface Preferences {
 export interface Session {
   id: string
   config: SessionConfig
-  status: 'running' | 'paused'
 }
 
 export type OpenAIConnection =
@@ -66,10 +61,8 @@ export type OpenAIAction = { action: 'connect'; key: string } | { action: 'recon
 export interface Snapshot extends Preferences {
   session: Session | null
   openAI: OpenAIConnection
-  isMac: boolean
 }
 
-export type SessionAction = 'pause' | 'resume' | 'end'
 export interface AnswerDelta {
   requestId: string
   text: string
@@ -82,7 +75,7 @@ export interface Commands {
   openAIStatus: [void, OpenAIConnection]
   manageOpenAI: [OpenAIAction, OpenAIConnection]
   startSession: [SessionSetup, Settings]
-  controlSession: [SessionAction, void]
+  endSession: [void, void]
   ask: [{ question: string; requestId: string }, void]
   microphone: [boolean, boolean]
   transcribe: [ArrayBuffer, string]

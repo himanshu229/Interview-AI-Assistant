@@ -89,7 +89,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   }
 
   const sessions = new SessionManager((session) => {
-    if (session?.status !== 'running') stopSessionWork()
+    if (!session) stopSessionWork()
     if (trusted()) contents.send('sessionChanged', session)
   })
   contents.on('did-start-loading', () => {
@@ -134,7 +134,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   })
 
   handle('snapshot', z.void(), () => ({
-    ...preferences, openAI: connectionStatus(), session: sessions.current(), isMac: process.platform === 'darwin'
+    ...preferences, openAI: connectionStatus(), session: sessions.current()
   }))
   handle('openAIStatus', z.void(), async () => {
     await startup
@@ -188,9 +188,9 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     sessions.start(config)
     return next.settings
   })
-  handle('controlSession', z.enum(['pause', 'resume', 'end']), (action) => sessions.control(action))
+  handle('endSession', z.void(), () => sessions.end())
   handle('ask', questionSchema, ({ question, requestId }, signal) => {
-    const { config } = sessions.running()
+    const { config } = sessions.active()
     const { key, catalog } = requireConnection()
     if (!catalog.text.includes(preferences.settings.model)) throw new UserError('Choose an available model in Settings.')
     return answer(key, question, config, preferences.settings, signal, (text) => {
@@ -203,7 +203,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
       micEnabled = false
       return false
     }
-    sessions.running()
+    sessions.active()
     requireConnection()
     const { response } = await dialog.showMessageBox(window, {
       type: 'question', message: 'Enable microphone dictation?',
@@ -216,19 +216,19 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
       : !['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('microphone'))
     if (!allowed) throw new UserError('Microphone access denied. Enable it in your OS privacy settings.')
     if (signal.aborted) return false
-    sessions.running()
+    sessions.active()
     micEnabled = true
     return true
   })
   handle('transcribe', audioSchema, async (audio, signal) => {
-    sessions.running()
+    sessions.active()
     if (!micEnabled) throw new UserError('Enable the microphone before transcribing.')
     const { key, catalog } = requireConnection()
     if (!catalog.speech) throw new UserError('No transcription model is available to this key.')
     return transcribe(key, audio, catalog.speech, signal)
   })
   handle('speak', z.string().trim().min(1).max(maxSpeechLength), (text, signal) => {
-    sessions.running()
+    sessions.active()
     return synthesize(text, signal)
   })
   handle('stopSpeech', z.void(), () => pending.get('speak')?.abort())

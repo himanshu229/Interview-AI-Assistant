@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import {
   defaultWindowOpacity, initialConfig, maxInstructionsLength, maxJobDescriptionLength,
-  maxQuestionLength, minWindowOpacity, responseLengths, shortcutKeys, styles
+  maxQuestionLength, minWindowOpacity, responseLengths, styles
 } from '../shared/contract'
-import type { Preferences, SessionConfig, Settings } from '../shared/contract'
+import type { Preferences, SessionConfig } from '../shared/contract'
 
 export class UserError extends Error {}
 
@@ -38,18 +38,17 @@ export const modelSchema = z.string().max(200)
 
 const settingsFields = z.strictObject({
   model: z.union([z.literal(''), modelSchema]),
-  maxTokens: z.int().min(64).max(16_384),
   style: z.enum(styles),
-  focusKey: z.enum(shortcutKeys),
-  pauseKey: z.enum(shortcutKeys),
   protectWindow: z.boolean(),
   windowOpacity: z.int().min(minWindowOpacity).max(100),
   natural: z.boolean()
 })
-const distinctShortcuts = (settings: Pick<Settings, 'focusKey' | 'pauseKey'>) => settings.focusKey !== settings.pauseKey
-const shortcutError = 'Choose different shortcuts.'
+const legacyShortcutKeys = ['F', 'J', 'K', 'L', 'M', 'P', 'Q', 'T'] as const
+const legacyStyles: Record<string, (typeof styles)[number]> = {
+  Direct: 'Bullet points', Structured: 'Script + bullets', 'Example-led': 'Full script'
+}
 
-export const settingsSchema = settingsFields.refine(distinctShortcuts, shortcutError)
+export const settingsSchema = settingsFields
 export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
 
 export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
@@ -58,15 +57,21 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
     windowWidth: z.int().optional(),
     windowHeight: z.int().optional(),
     windowOpacity: settingsFields.shape.windowOpacity.default(defaultWindowOpacity),
+    style: z.preprocess((style) => typeof style === 'string' ? legacyStyles[style] ?? style : style,
+      settingsFields.shape.style),
     natural: settingsFields.shape.natural.optional(),
     temperature: z.number().min(0).max(2).optional(),
-    tokenBudget: z.int().positive().nullable().optional()
-  }).refine(distinctShortcuts, shortcutError),
+    tokenBudget: z.int().positive().nullable().optional(),
+    maxTokens: z.int().min(64).max(16_384).optional(),
+    focusKey: z.enum(legacyShortcutKeys).optional(),
+    pauseKey: z.enum(legacyShortcutKeys).optional()
+  }),
   tokensUsed: z.int().nonnegative().optional()
 }).transform(({ config, settings }): Preferences => {
   const {
     windowWidth: _legacyWidth, windowHeight: _legacyHeight, temperature: _legacyTemperature,
-    tokenBudget: _legacyBudget, natural, ...currentSettings
+    tokenBudget: _legacyBudget, maxTokens: _legacyMaxTokens, focusKey: _legacyFocusKey,
+    pauseKey: _legacyPauseKey, natural, ...currentSettings
   } = settings
   let sessionConfig: SessionConfig | null = config && 'responseLength' in config ? config : null
   if (config && 'formats' in config) {

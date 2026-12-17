@@ -122,7 +122,6 @@
   }
   .title-context strong { color: #dfdfeb; font-weight: 550; }
   .title-context span { display: inline; margin: 0 10px; color: #646778; }
-  .title-bar .icon-button.selected { color: white; background: #22232e; opacity: 1; }
   .window-controls { padding-left: 11px; position: relative; gap: 2px; }
   .window-controls::before { position: absolute; left: 0; width: 1px; height: 19px; background: var(--edge); content: ""; }
   .icon-button { height: 31px; width: 31px; border-radius: 7px; color: var(--muted); }
@@ -162,7 +161,6 @@
     padding-block: 8px 12px;
   }
   .setup-layout { display: grid; gap: 16px; }
-  .page-heading { margin-bottom: 25px; }
   .settings-grid {
     display: grid;
     gap: 16px;
@@ -237,14 +235,12 @@
   .app-error { z-index: 3; position: absolute; right: 24px; top: 72px; max-width: 420px; box-shadow: 0 5px 20px #0005; }
 
   .settings-page .error-notice { margin-bottom: 15px; }
-  .settings-page .page-heading .icon-button { width: 38px; min-height: 38px; }
+  .settings-page:focus { outline: none; }
   .settings-panel { display: flex; flex-direction: column; gap: 13px; font-size: 13px; color: #dedfea; }
   .settings-panel .secondary { min-height: 33px; font-size: 12px; padding: 0 11px; }
   .settings-panel .help { color: var(--muted); }
   .settings-panel output { color: var(--lavender); font-variant-numeric: tabular-nums; }
-  .shortcuts > div, .shortcuts label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .shortcuts select { font-size: 12px; height: 31px; padding-left: 10px; padding-right: 25px; }
-  .shortcuts .select-wrap svg { right: 6px; }
+  .shortcuts > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
   .workspace { width: min(1120px, calc(100% - 64px)); margin: auto; height: 100%; display: flex; flex-direction: column; gap: 16px; padding: 24px 0; }
   .session-banner { color: #d1c5ff; background: #211e32; border-color: #433668; }
@@ -307,7 +303,6 @@
 }
 @media (max-height: 745px) {
   .page { padding-block: 20px; }
-  .page-heading { margin-bottom: 17px; }
   .setup-form { padding-block: 21px; }
   .setup-form .identity-fields { margin: 15px 0; }
   .setup-form hr { margin: 17px 0; }
@@ -319,8 +314,7 @@
 @media (max-height: 695px) {
   .title-bar { flex-basis: 52px; }
   .page { padding-block: 11px; }
-  .page.setup-page { padding-block: 8px 12px; }
-  .page-heading { margin-bottom: 13px; }
+  .page.setup-page, .page.settings-page { padding-block: 8px 12px; }
   .setup-form { padding-block: 16px; }
   .setup-form .identity-fields { margin: 11px 0; }
   .instructions textarea { height: 84px; }

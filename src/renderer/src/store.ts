@@ -11,6 +11,7 @@ interface AppState {
   snapshot: Snapshot | null
   settingsOpen: boolean
   settingsSaving: boolean
+  openAIBusy: boolean
   error: string
   update: (changes: Partial<Snapshot>) => void
   showSettings: (open: boolean) => Promise<void>
@@ -25,6 +26,7 @@ export const useApp = create<AppState>((set) => ({
   snapshot: null,
   settingsOpen: false,
   settingsSaving: false,
+  openAIBusy: false,
   error: '',
   update: (changes) => set(({ snapshot }) => ({
     snapshot: snapshot ? { ...snapshot, ...changes } : null

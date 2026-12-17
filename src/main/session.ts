@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Session, SessionAction, SessionConfig } from '../shared/contract'
+import type { Session, SessionConfig } from '../shared/contract'
 import { UserError } from './validation'
 
 export class SessionManager {
@@ -19,30 +19,19 @@ export class SessionManager {
     return this.session
   }
 
-  running() {
+  active() {
     const session = this.current()
-    if (session?.status !== 'running') throw new UserError('Start or resume your session first.')
+    if (!session) throw new UserError('Start your session first.')
     return session
   }
 
   start(config: SessionConfig) {
     if (this.current()) throw new UserError('End the current session first.')
-    this.update({
-      id: randomUUID(), config, status: 'running'
-    })
+    this.update({ id: randomUUID(), config })
   }
 
-  control(action: SessionAction) {
-    const session = this.current()
-    if (!session) throw new UserError('There is no active session.')
-    if (action === 'end') {
-      this.update(null)
-    } else if (action === 'pause' && session.status === 'running') {
-      this.update({ ...session, status: 'paused' })
-    } else if (action === 'resume' && session.status === 'paused') {
-      this.update({ ...session, status: 'running' })
-    } else {
-      throw new UserError('That action is not available for this session.')
-    }
+  end() {
+    if (!this.current()) throw new UserError('There is no active session.')
+    this.update(null)
   }
 }

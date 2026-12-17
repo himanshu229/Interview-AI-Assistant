@@ -30,7 +30,7 @@ The main process creates a fixed-size 620 × 580 window in logical pixels and di
 | `snapshot`, `saveSettings` | Return non-key application state; validate and persist preferences |
 | `setSettingsOpen` | Use full opacity for Settings and restore saved opacity for Setup and Session |
 | `openAIStatus`, `manageOpenAI` | Return startup status; validate and save a new key, retry a failed reconnect, or confirm deletion |
-| `startSession`, `controlSession` | Persist interview context and answer preferences; start, pause, resume or end the current session |
+| `startSession`, `endSession` | Persist interview context and answer preferences on start; end the current session and abort pending work |
 | `ask` | Combine trusted session state with one question and stream text tagged with its request ID |
 | `microphone`, `transcribe` | Request explicit consent and OS access; process an explicitly approved audio clip |
 | `speak`, `stopSpeech` | Generate local speech or abort pending synthesis |
@@ -40,12 +40,12 @@ The main process returns a success value or a safe error description. Preload co
 
 ## Session lifecycle
 
-[SessionManager](./src/main/session.ts) owns the session ID, configuration and running or paused state. Sessions have no time limit and remain open when minimized. Pause and end abort pending session operations; resume keeps the same session and lets the user ask again. Closing an active session prompts before quitting. Shutdown disposes the tray and aborts pending operations.
+[SessionManager](./src/main/session.ts) owns the active session ID and configuration. Sessions have no time limit and remain open when minimized. Ending a session aborts pending session operations. Closing an active session prompts before quitting. Shutdown disposes the tray and aborts pending operations.
 
 ## Renderer
 
 - [Application shell](./src/renderer/src/main.tsx) renders the draggable title bar, window controls and active screen. [Zustand](./src/renderer/src/store.ts) holds the desktop snapshot, settings visibility and application errors.
-- [Setup](./src/renderer/src/Setup.tsx) edits the session draft in a single column. [Settings](./src/renderer/src/Settings.tsx) is the only place to configure OpenAI and also manages shortcuts and privacy. Opening settings preserves the underlying workspace or setup draft.
+- [Setup](./src/renderer/src/Setup.tsx) edits the session draft in a single column. [Settings](./src/renderer/src/Settings.tsx) configures OpenAI and window preferences and shows the Submit question shortcut. Opening settings preserves the underlying workspace or setup draft.
 - [Workspace](./src/renderer/src/Workspace.tsx) owns the question, current response and microphone/speaker controls. It matches stream IDs and batches rendering using animation frames.
 - [Answer](./src/renderer/src/Answer.tsx) loads on demand. Markdown skips raw HTML and disables links and images. Only Highlight.js output is inserted as highlighted markup. Code is copied as plain text, never executed.
 
