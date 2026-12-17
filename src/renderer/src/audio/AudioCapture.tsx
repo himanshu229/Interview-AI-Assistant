@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { AudioSource, AudioTranscript } from '../../../shared/contract'
 import { messageOf } from '../store'
 
@@ -7,6 +7,7 @@ interface AudioCaptureProps {
   enabled: boolean
   deviceId?: string
   stream?: MediaStream | null
+  transcriptGeneration: number
   onTranscript: (transcript: AudioTranscript) => void
   onError: (source: AudioSource, message: string) => void
 }
@@ -32,8 +33,11 @@ function recorderOptions(): MediaRecorderOptions | undefined {
 }
 
 export function AudioCapture({
-  source, enabled, deviceId = '', stream: suppliedStream, onTranscript, onError
+  source, enabled, deviceId = '', stream: suppliedStream, transcriptGeneration, onTranscript, onError
 }: AudioCaptureProps) {
+  const generation = useRef(transcriptGeneration)
+  generation.current = transcriptGeneration
+
   useEffect(() => {
     if (!enabled) return
     let stream = suppliedStream ?? null
@@ -42,6 +46,7 @@ export function AudioCapture({
     let stopped = false
     let mounted = true
     let segmentStartedAt = 0
+    let segmentGeneration = generation.current
     let queuedTranscriptions = 0
     let transcriptionQueue = Promise.resolve()
 
@@ -61,28 +66,33 @@ export function AudioCapture({
       if (mounted) onError(source, captureMessage(error, source))
     }
 
-    async function transcribeSegment(audio: Blob, timestamp: number) {
+    async function transcribeSegment(audio: Blob, timestamp: number, capturedGeneration: number) {
       if (!audio.size || stopped) return
       try {
         const clip = await audio.arrayBuffer()
-        if (stopped) return
-        const text = await window.desktop.transcribe({ audio: clip, source })
-        if (text && mounted && !stopped) {
-          onTranscript({ id: crypto.randomUUID(), source, timestamp, text })
+        if (stopped || capturedGeneration !== generation.current) return
+        const requestId = crypto.randomUUID()
+        const text = await window.desktop.transcribe({
+          audio: clip, source, requestId, timestamp, generation: capturedGeneration
+        })
+        if (text && mounted && !stopped && capturedGeneration === generation.current) {
+          onTranscript({
+            id: requestId, source, timestamp, text, generation: capturedGeneration, isFinal: true
+          })
         }
       } catch (error) {
-        if (mounted && !stopped) onError(source, messageOf(error))
+        if (mounted && !stopped && capturedGeneration === generation.current) onError(source, messageOf(error))
       }
     }
 
-    function queueTranscription(audio: Blob, timestamp: number) {
+    function queueTranscription(audio: Blob, timestamp: number, capturedGeneration: number) {
       if (!audio.size || stopped) return
       if (queuedTranscriptions >= 2) {
         fail(new Error('Transcription is falling behind. Capture stopped to limit queued audio.'))
         return
       }
       queuedTranscriptions += 1
-      transcriptionQueue = transcriptionQueue.then(() => transcribeSegment(audio, timestamp))
+      transcriptionQueue = transcriptionQueue.then(() => transcribeSegment(audio, timestamp, capturedGeneration))
         .finally(() => { queuedTranscriptions -= 1 })
     }
 
@@ -93,6 +103,8 @@ export function AudioCapture({
         const chunks: Blob[] = []
         recorder = current
         segmentStartedAt = Date.now()
+        segmentGeneration = generation.current
+        const capturedGeneration = segmentGeneration
         current.ondataavailable = ({ data }) => {
           if (data.size) chunks.push(data)
         }
@@ -100,13 +112,13 @@ export function AudioCapture({
         current.onstop = () => {
           if (recorder === current) recorder = null
           if (stopped) return
-          queueTranscription(new Blob(chunks, { type: 'audio/webm' }), segmentStartedAt)
+          queueTranscription(new Blob(chunks, { type: 'audio/webm' }), segmentStartedAt, capturedGeneration)
           startSegment()
         }
         current.start()
         segmentTimer = window.setTimeout(() => {
           if (current.state === 'recording') current.stop()
-        }, 20_000)
+        }, 8_000)
       } catch (error) {
         fail(error)
       }

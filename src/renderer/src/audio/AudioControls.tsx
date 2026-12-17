@@ -7,6 +7,7 @@ import { AudioCapture } from './AudioCapture'
 interface AudioControlsProps {
   active: boolean
   microphoneDevice: string
+  transcriptGeneration: number
   systemAudioSupported: boolean
   onTranscript: (transcript: AudioTranscript) => void
   onError: (message: string) => void
@@ -24,7 +25,7 @@ function systemAudioError(error: unknown) {
 }
 
 export function AudioControls({
-  active, microphoneDevice, systemAudioSupported, onTranscript, onError
+  active, microphoneDevice, transcriptGeneration, systemAudioSupported, onTranscript, onError
 }: AudioControlsProps) {
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false)
   const [systemAudioStream, setSystemAudioStream] = useState<MediaStream | null>(null)
@@ -149,11 +150,11 @@ export function AudioControls({
     <>
       {active && microphoneEnabled && (
         <AudioCapture source="microphone" enabled deviceId={microphoneDevice}
-          onTranscript={onTranscript} onError={captureError} />
+          transcriptGeneration={transcriptGeneration} onTranscript={onTranscript} onError={captureError} />
       )}
       {active && systemAudioStream && (
         <AudioCapture source="system" enabled stream={systemAudioStream}
-          onTranscript={onTranscript} onError={captureError} />
+          transcriptGeneration={transcriptGeneration} onTranscript={onTranscript} onError={captureError} />
       )}
       <div className="audio-buttons" role="group" aria-label="Audio capture controls">
         <button type="button" className={`audio-toggle ${microphoneEnabled ? 'is-active' : ''}`}

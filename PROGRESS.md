@@ -8,6 +8,7 @@
 - Added persisted audio-device and transcription-model settings, plus explicit transcript review before adding text to a question.
 - Moved the microphone and system-audio icons into the header before the end-session button, which displays elapsed `MM:SS` from `00:00`.
 - Simplified the response panel and question controls while preserving the existing OpenAI answer request flow.
+- Added configurable workspace shortcuts. The focus default is Ctrl/Cmd+C when no text is selected; clearing a response does not cancel generation.
 - Simplified setup to one column with Start Session below the interview form. OpenAI configuration is available only in Settings.
 - Locked the window to 620 × 580 and retained the premium dark-purple visual style.
 - Replaced the native key dialog and manual connection test with inline key entry, validation before saving, and automatic reconnection on launch. macOS now stores the key using Secure Enclave without accessing the old Keychain credential.

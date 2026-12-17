@@ -9,7 +9,7 @@ React renderer (local UI, media controls, Zustand)
 Sandboxed preload (contextBridge: window.desktop)
        | ipcRenderer.invoke             ^ validated replies, scoped listeners
        v                                |
-Electron main (window, tray, IPC validation, session state)
+Electron main (windows, desktop shortcut, IPC validation, session state)
        |-- Key validation -> Secure Enclave (macOS) or DPAPI (Windows)
        |-- Local preferences, media permissions and display capture
        `-- OpenAI SDK -> Models, Responses and Audio Transcriptions
@@ -18,6 +18,8 @@ Electron main (window, tray, IPC validation, session state)
 [Main entry](./src/main/index.ts) owns a single desktop instance. It loads built HTML from disk in production. Development alone can use a loopback Vite URL. The browser window has sandboxing, context isolation and web security enabled, with Node integration disabled. Navigation, new windows and webviews are blocked. The production content security policy disallows renderer network connections. The development configuration permits local hot reload.
 
 The main process creates a fixed-size 620 × 580 window in logical pixels and disables resizing, maximization and fullscreen. Older saved width and height fields are ignored.
+
+The main window is omitted from the macOS Dock and Windows taskbar. Ctrl/Cmd+Shift+H swaps it with a small, draggable restore window on the current display. That window's only authorized command restores the main window; it does not have access to session data or media permissions.
 
 ## IPC contract
 
@@ -40,13 +42,14 @@ The main process returns a success value or a safe error description. Preload co
 
 ## Session lifecycle
 
-[SessionManager](./src/main/session.ts) owns the active session ID, configuration and start timestamp. Sessions have no time limit; the header's end-session button displays elapsed `MM:SS` starting at `00:00`. Sessions remain open when minimized. Ending a session aborts pending requests and disables capture. Closing an active session prompts before quitting. Shutdown disposes the tray and aborts pending operations.
+[SessionManager](./src/main/session.ts) owns the active session ID, configuration and start timestamp. Sessions have no time limit; the header's end-session button displays elapsed `MM:SS` starting at `00:00`. Sessions and enabled capture continue while hidden or minimized. Ending a session aborts pending requests and disables capture. Closing an active session prompts before quitting. Shutdown destroys the restore window, unregisters shortcuts, and aborts pending operations.
 
 ## Renderer
 
 - [Application shell](./src/renderer/src/main.tsx) renders the draggable title bar, window controls and active screen. [Zustand](./src/renderer/src/store.ts) holds the desktop snapshot, settings visibility and application errors.
 - [Setup](./src/renderer/src/Setup.tsx) edits the session draft in a single column. [Settings](./src/renderer/src/Settings.tsx) configures OpenAI and window preferences and shows the Submit question shortcut. Opening settings preserves the underlying workspace or setup draft.
 - [Workspace](./src/renderer/src/Workspace.tsx) owns the question, streamed response and the session transcript in capture order. Enter submits typed text, Shift+Enter inserts a newline, and Ctrl/Cmd+Enter explicitly submits recent transcript context without modifying the question field.
+- Workspace shortcuts are app-scoped. Ctrl/Cmd+C focuses the question field only when no text is selected. Clearing a response removes it from the renderer and ignores subsequent deltas from that request without aborting it.
 - [Audio controls](./src/renderer/src/audio/AudioControls.tsx) operate microphone and system-audio capture independently. [Audio capture](./src/renderer/src/audio/AudioCapture.tsx) creates separate 20-second WebM clips, transcribes each source serially, and releases streams and recorders when disabled.
 - [Settings](./src/renderer/src/Settings.tsx) persists the microphone device, default system-output source and transcription model. Missing saved microphones remain visible as unavailable so another device can be selected.
 - [Answer](./src/renderer/src/Answer.tsx) loads on demand. Markdown skips raw HTML and disables links and images. Only Highlight.js output is inserted as highlighted markup. Code is copied as plain text, never executed.

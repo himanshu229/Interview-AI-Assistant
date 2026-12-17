@@ -1,5 +1,19 @@
 export const responseLengths = ['Short', 'Balanced', 'Detailed'] as const
 export const styles = ['Bullet points', 'Script + bullets', 'Full script'] as const
+export const shortcutActions = [
+  'answerFromTranscript', 'clearTranscript', 'clearQuestion', 'focusChat', 'clearResponse'
+] as const
+export type ShortcutAction = (typeof shortcutActions)[number]
+
+export type KeyboardShortcuts = Record<ShortcutAction, string>
+export const defaultShortcuts: KeyboardShortcuts = {
+  answerFromTranscript: 'mod+enter',
+  clearTranscript: 'mod+shift+delete',
+  clearQuestion: 'mod+d',
+  focusChat: 'mod+c',
+  clearResponse: 'mod+delete'
+}
+
 export const styleDescriptions: Record<(typeof styles)[number], string> = {
   'Bullet points': 'Concise talking points to glance at.',
   'Script + bullets': 'Key bullets with conversational sentences.',
@@ -28,6 +42,7 @@ export interface Settings {
   natural: boolean
   microphoneDevice: string
   systemAudioSource: string
+  shortcuts: KeyboardShortcuts
 }
 
 export interface SessionSetup extends Pick<Settings, 'style' | 'natural'> {
@@ -50,6 +65,8 @@ export interface Preferences {
 export interface Session {
   id: string
   config: SessionConfig
+  style: Settings['style']
+  natural: boolean
   startedAt: number
 }
 
@@ -59,6 +76,16 @@ export interface AudioTranscript {
   id: string
   source: AudioSource
   timestamp: number
+  text: string
+  generation: number
+  isFinal: boolean
+}
+
+export interface TranscriptionDelta {
+  requestId: string
+  source: AudioSource
+  timestamp: number
+  generation: number
   text: string
 }
 
@@ -92,8 +119,15 @@ export interface Commands {
   ask: [{ question: string; requestId: string }, void]
   microphone: [boolean, boolean]
   systemAudio: [boolean, boolean]
-  transcribe: [{ audio: ArrayBuffer; source: AudioSource }, string]
+  transcribe: [{
+    audio: ArrayBuffer
+    source: AudioSource
+    requestId: string
+    timestamp: number
+    generation: number
+  }, string]
   closeWindow: [void, void]
+  restoreWindow: [void, void]
 }
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -103,4 +137,5 @@ export type Desktop = {
 } & {
   onSession: (listener: (session: Session | null) => void) => () => void
   onDelta: (listener: (delta: AnswerDelta) => void) => () => void
+  onTranscription: (listener: (delta: TranscriptionDelta) => void) => () => void
 }

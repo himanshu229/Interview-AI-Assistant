@@ -3,9 +3,9 @@ import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { defaultWindowOpacity } from '../shared/contract'
+import { defaultShortcuts, defaultWindowOpacity } from '../shared/contract'
 import type { Preferences } from '../shared/contract'
-import { apiKeySchema, preferencesSchema, UserError } from './validation'
+import { apiKeySchema, preferencesSchema, shortcutVersion, UserError } from './validation'
 
 const preferencesPath = () => join(app.getPath('userData'), 'preferences.json')
 const legacyKeyPath = () => join(app.getPath('userData'), 'openai.bin')
@@ -29,7 +29,8 @@ export function loadPreferences(): Preferences {
       config: null,
       settings: {
         model: '', speechModel: '', style: 'Script + bullets', protectWindow: false,
-        windowOpacity: defaultWindowOpacity, natural: true, microphoneDevice: '', systemAudioSource: 'default'
+        windowOpacity: defaultWindowOpacity, natural: true, microphoneDevice: '', systemAudioSource: 'default',
+        shortcuts: { ...defaultShortcuts }
       }
     }
   }
@@ -41,7 +42,7 @@ export function loadPreferences(): Preferences {
 }
 
 export function savePreferences(preferences: Preferences) {
-  writeAtomic(preferencesPath(), JSON.stringify(preferences))
+  writeAtomic(preferencesPath(), JSON.stringify({ ...preferences, shortcutVersion }))
 }
 
 export function hasLegacyMacKey() {

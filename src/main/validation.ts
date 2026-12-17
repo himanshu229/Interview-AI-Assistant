@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
-  defaultWindowOpacity, initialConfig, maxInstructionsLength, maxJobDescriptionLength,
-  maxQuestionLength, minWindowOpacity, responseLengths, styles
+  defaultShortcuts, defaultWindowOpacity, initialConfig, maxInstructionsLength, maxJobDescriptionLength,
+  maxQuestionLength, minWindowOpacity, responseLengths, shortcutActions, styles
 } from '../shared/contract'
 import type { Preferences, SessionConfig } from '../shared/contract'
 
@@ -36,6 +36,17 @@ export const modelSchema = z.string().max(200)
   .regex(/^[\w.:-]+$/)
   .refine((id) => textFamily.test(id) && !incompatible.test(id), 'Choose a compatible text model in Settings.')
 
+const shortcutSchema = z.string().max(40)
+  .regex(/^(?:mod|ctrl|cmd)\+(?:(?:shift|alt)\+){0,2}(?:enter|delete|backspace|[a-z])$/)
+const shortcutsSchema = z.strictObject({
+  answerFromTranscript: shortcutSchema,
+  clearTranscript: shortcutSchema,
+  clearQuestion: shortcutSchema,
+  focusChat: shortcutSchema,
+  clearResponse: shortcutSchema
+}).refine((shortcuts) => new Set(Object.values(shortcuts)).size === shortcutActions.length,
+  'Each keyboard shortcut must be unique.')
+
 const settingsFields = z.strictObject({
   model: z.union([z.literal(''), modelSchema]),
   speechModel: z.string().max(200),
@@ -44,7 +55,8 @@ const settingsFields = z.strictObject({
   windowOpacity: z.int().min(minWindowOpacity).max(100),
   natural: z.boolean(),
   microphoneDevice: z.string().max(256),
-  systemAudioSource: z.literal('default')
+  systemAudioSource: z.literal('default'),
+  shortcuts: shortcutsSchema
 })
 const legacyShortcutKeys = ['F', 'J', 'K', 'L', 'M', 'P', 'Q', 'T'] as const
 const legacyStyles: Record<string, (typeof styles)[number]> = {
@@ -53,10 +65,13 @@ const legacyStyles: Record<string, (typeof styles)[number]> = {
 
 export const settingsSchema = settingsFields
 export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
+export const shortcutVersion = 1
 
 export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   config: z.union([configSchema, legacyConfigSchema]).nullable(),
+  shortcutVersion: z.literal(shortcutVersion).optional(),
   settings: settingsFields.extend({
+    shortcuts: shortcutsSchema.default(defaultShortcuts),
     windowWidth: z.int().optional(),
     windowHeight: z.int().optional(),
     windowOpacity: settingsFields.shape.windowOpacity.default(defaultWindowOpacity),
@@ -73,12 +88,26 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
     pauseKey: z.enum(legacyShortcutKeys).optional()
   }),
   tokensUsed: z.int().nonnegative().optional()
-}).transform(({ config, settings }): Preferences => {
+}).transform(({ config, settings, shortcutVersion: savedShortcutVersion }): Preferences => {
   const {
     windowWidth: _legacyWidth, windowHeight: _legacyHeight, temperature: _legacyTemperature,
     tokenBudget: _legacyBudget, maxTokens: _legacyMaxTokens, focusKey: _legacyFocusKey,
-    pauseKey: _legacyPauseKey, natural, ...currentSettings
+    pauseKey: _legacyPauseKey, natural, shortcuts, ...currentSettings
   } = settings
+  const updatedShortcuts = { ...shortcuts }
+  if (savedShortcutVersion === undefined) {
+    // Migrate old bindings once; an existing custom binding takes priority.
+    for (const action of ['focusChat', 'clearQuestion'] as const) {
+      const previous = shortcuts[action]
+      if (!previous.endsWith('+shift+c') &&
+          !(action === 'clearQuestion' && previous.endsWith('+shift+d'))) continue
+      const replacement = defaultShortcuts[action]
+      if (!shortcutActions.some((other) => other !== action &&
+          updatedShortcuts[other].replace(/^(ctrl|cmd)\+/, 'mod+') === replacement)) {
+        updatedShortcuts[action] = replacement
+      }
+    }
+  }
   let sessionConfig: SessionConfig | null = config && 'responseLength' in config ? config : null
   if (config && 'formats' in config) {
     sessionConfig = {
@@ -89,7 +118,8 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   }
   return {
     config: sessionConfig,
-    settings: { ...currentSettings, natural: natural ?? (config && 'natural' in config ? config.natural : true) }
+    settings: { ...currentSettings, shortcuts: updatedShortcuts,
+      natural: natural ?? (config && 'natural' in config ? config.natural : true) }
   }
 })
 
@@ -105,5 +135,8 @@ const audioDataSchema = z.instanceof(ArrayBuffer).refine((audio) => {
 
 export const audioSchema = z.strictObject({
   audio: audioDataSchema,
-  source: z.enum(['microphone', 'system'])
+  source: z.enum(['microphone', 'system']),
+  requestId: z.uuid(),
+  timestamp: z.number().int().nonnegative(),
+  generation: z.number().int().nonnegative()
 })

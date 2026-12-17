@@ -233,7 +233,10 @@
   .settings-panel .secondary { min-height: 33px; font-size: 12px; padding: 0 11px; }
   .settings-panel .help { color: var(--muted); }
   .settings-panel output { color: var(--lavender); font-variant-numeric: tabular-nums; }
-  .shortcuts > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .shortcuts .shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .shortcuts .shortcut-record { min-width: 105px; padding: 5px 8px; color: #d3c7ff; background: #8865f618; border: 1px solid #986fff55; border-radius: 7px; font-size: 11px; }
+  .shortcuts .shortcut-record[aria-pressed=true] { border-color: var(--lavender); background: #8865f633; }
+  .shortcuts .help { margin-top: 2px; }
 
   .workspace { width: min(1120px, calc(100% - 64px)); margin: auto; height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 15px 0; }
   .workspace .panel { padding: 18px 21px; border-radius: 14px; }
@@ -247,6 +250,7 @@
   .transcript-meta { grid-column: 1 / -1; display: flex; gap: 10px; color: var(--lavender); font-size: 10px; }
   .transcript-meta time { color: var(--dim); }
   .transcript-entry p { min-width: 0; overflow-wrap: anywhere; color: #dfe0eb; font-size: 11px; }
+  .transcript-partial p { color: #b7b9c7; }
   .transcript-add { color: #c7b7ff; font-size: 10px; padding: 2px 5px; }
   .transcript-add:hover { background: #ffffff0d; }
   .workspace .response-panel { flex: 1; min-height: 100px; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -274,6 +278,19 @@
   .audio-toggle { color: var(--dim); background: #20212b; border: 1px solid var(--edge); }
   .audio-toggle:enabled:hover { background: #2c2d39; border-color: #494b58; }
   .audio-toggle.is-active { color: #d8ccff; background: #8865f625; border-color: #986fff8c; }
+  html.restore-view, .restore-view #root { background: transparent; }
+  .restore-marker {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    background: #151522;
+    border: 1px solid #986fff91;
+    border-radius: 12px;
+    -webkit-app-region: drag;
+  }
+  .restore-marker button { border-radius: 8px; -webkit-app-region: no-drag; }
+  .restore-marker button:hover { filter: brightness(1.2); }
   .end-dialog { margin: auto; color: white; max-width: 400px; }
   .end-dialog::backdrop { background: #07080dbf; backdrop-filter: blur(3px); }
   .end-dialog h2 { font-size: 18px; }

@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, Settings as SettingsIcon, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { connectDesktop, useApp } from './store'
+import { connectDesktop, messageOf, useApp } from './store'
 import { ErrorNotice, IconButton, Spinner } from './ui'
 import { Setup } from './Setup'
 import { Workspace } from './Workspace'
@@ -122,6 +122,19 @@ function App() {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing desktop root.')
-const disconnect = connectDesktop()
-if (import.meta.hot) import.meta.hot.dispose(() => disconnect?.())
-createRoot(root).render(<App />)
+if (new URLSearchParams(location.search).get('view') === 'restore') {
+  document.documentElement.classList.add('restore-view')
+  createRoot(root).render(
+    <div className="restore-marker">
+      <button type="button" aria-label="Restore AI Interview Assistant"
+        title="Restore AI Interview Assistant"
+        onClick={() => window.desktop.restoreWindow().catch((error) => window.alert(messageOf(error)))}>
+        <img src={logo} alt="" width="34" height="34" draggable={false} />
+      </button>
+    </div>
+  )
+} else {
+  const disconnect = connectDesktop()
+  if (import.meta.hot) import.meta.hot.dispose(() => disconnect?.())
+  createRoot(root).render(<App />)
+}

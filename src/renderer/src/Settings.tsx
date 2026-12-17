@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { AudioLines, Keyboard, KeyRound, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { minWindowOpacity } from '../../shared/contract'
-import type { OpenAIAction, Settings as AppSettings, Snapshot } from '../../shared/contract'
+import { minWindowOpacity, shortcutActions } from '../../shared/contract'
+import type { OpenAIAction, Settings as AppSettings, ShortcutAction, Snapshot } from '../../shared/contract'
 import { messageOf, useApp } from './store'
 import { CheckBox, ErrorNotice, Heading, Select, Spinner } from './ui'
 import { DeviceSelect } from './audio/DeviceSelect'
+import { captureShortcut, formatShortcut } from './keyboard'
+
+const shortcutLabels: Record<ShortcutAction, string> = {
+  answerFromTranscript: 'Answer from transcript',
+  clearTranscript: 'Clear transcript',
+  clearQuestion: 'Clear question',
+  focusChat: 'Focus question field',
+  clearResponse: 'Clear response'
+}
 
 export function Settings({ snapshot }: { snapshot: Snapshot }) {
   const { update, showSettings } = useApp()
   const [draft, setDraft] = useState(snapshot.settings)
   const [busy, setBusy] = useState<OpenAIAction['action'] | null>(null)
   const [error, setError] = useState('')
+  const [recordingShortcut, setRecordingShortcut] = useState<ShortcutAction | null>(null)
   const latest = useRef(snapshot.settings)
   const committed = useRef(snapshot.settings)
   const pendingSave = useRef<Promise<boolean> | null>(null)
@@ -86,6 +96,35 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
     void manageOpenAI({ action: 'connect', key })
   }
 
+  function recordShortcut(event: ReactKeyboardEvent<HTMLButtonElement>, action: ShortcutAction) {
+    if (recordingShortcut !== action) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.key === 'Escape') {
+      setRecordingShortcut(null)
+      setError('')
+      return
+    }
+    const shortcut = captureShortcut(event.nativeEvent)
+    if (!shortcut) {
+      setError('Use Ctrl/Cmd plus a letter, Enter, or Delete to record a shortcut.')
+      return
+    }
+    if (shortcut === 'mod+shift+h') {
+      setError('Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
+      return
+    }
+    const conflict = Object.entries(latest.current.shortcuts)
+      .find(([otherAction, value]) => otherAction !== action && value === shortcut)
+    if (conflict) {
+      setError(`That shortcut is already assigned to ${shortcutLabels[conflict[0] as ShortcutAction]}.`)
+      return
+    }
+    setError('')
+    changeSetting('shortcuts', { ...latest.current.shortcuts, [action]: shortcut })
+    setRecordingShortcut(null)
+  }
+
   return (
     <main className="page settings-page" aria-label="Settings" ref={page} tabIndex={-1} onKeyDown={(event) => {
       if (event.key === 'Escape') void goBack()
@@ -141,8 +180,27 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
         </section>
         <section className="panel settings-panel shortcuts">
           <Heading icon={Keyboard}>Keyboard shortcuts</Heading>
-          <div>Submit question <kbd>Enter</kbd></div>
-          <div>Answer from interview transcript <kbd>Ctrl/Cmd+Enter</kbd></div>
+          {shortcutActions.map((shortcutAction) => {
+            const label = shortcutLabels[shortcutAction]
+            const recording = recordingShortcut === shortcutAction
+            return (
+              <div className="shortcut-row" key={shortcutAction}>
+                <span>{label}</span>
+                <button type="button" className="shortcut-record" aria-pressed={recording}
+                  aria-label={`${label}: ${recording ? 'press a shortcut' : formatShortcut(draft.shortcuts[shortcutAction])}`}
+                  data-shortcut-capture
+                  onClick={() => {
+                    setError('')
+                    setRecordingShortcut(recording ? null : shortcutAction)
+                  }}
+                  onKeyDown={(event) => recordShortcut(event, shortcutAction)}>
+                  {recording ? 'Press shortcut...' : formatShortcut(draft.shortcuts[shortcutAction])}
+                </button>
+              </div>
+            )
+          })}
+          <div className="shortcut-row">Hide or show app <kbd>Ctrl/Cmd+Shift+H</kbd></div>
+          <p className="help">Hide/show is a system shortcut when available. Other shortcuts apply only while this app is focused. Ctrl/Cmd+C copies selected text. Enter submits typed questions; Shift+Enter adds a line.</p>
         </section>
         <section className="panel settings-panel">
           <Heading icon={KeyRound}>OpenAI connection</Heading>

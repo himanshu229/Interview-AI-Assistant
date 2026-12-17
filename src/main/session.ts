@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Session, SessionConfig } from '../shared/contract'
+import type { Session, SessionConfig, Settings } from '../shared/contract'
 import { UserError } from './validation'
 
 export class SessionManager {
@@ -25,9 +25,9 @@ export class SessionManager {
     return session
   }
 
-  start(config: SessionConfig) {
+  start(config: SessionConfig, style: Settings['style'], natural: boolean) {
     if (this.current()) throw new UserError('End the current session first.')
-    this.update({ id: randomUUID(), config, startedAt: Date.now() })
+    this.update({ id: randomUUID(), config, style, natural, startedAt: Date.now() })
   }
 
   end() {

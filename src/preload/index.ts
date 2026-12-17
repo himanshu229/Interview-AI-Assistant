@@ -29,8 +29,10 @@ const desktop: Desktop = {
   systemAudio: command('systemAudio'),
   transcribe: command('transcribe'),
   closeWindow: command('closeWindow'),
+  restoreWindow: command('restoreWindow'),
   onSession: (listener) => subscribe('sessionChanged', listener),
-  onDelta: (listener) => subscribe('answerDelta', listener)
+  onDelta: (listener) => subscribe('answerDelta', listener),
+  onTranscription: (listener) => subscribe('transcriptionDelta', listener)
 }
 
 contextBridge.exposeInMainWorld('desktop', desktop)

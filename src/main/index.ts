@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, nativeImage, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { attachDesktop } from './ipc'
@@ -6,10 +6,11 @@ import { loadPreferences } from './storage'
 import { UserError } from './validation'
 
 let mainWindow: BrowserWindow | null = null
-let tray: Tray | null = null
+let restoreWindow: BrowserWindow | null = null
 
 function restore() {
   if (!mainWindow) return
+  restoreWindow?.hide()
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
@@ -34,17 +35,20 @@ async function launch() {
   const icon = nativeImage.createFromPath(app.isPackaged
     ? join(process.resourcesPath, 'icon.png')
     : join(app.getAppPath(), 'build/icon.png'))
+  const isMac = process.platform === 'darwin'
+  if (isMac) app.setActivationPolicy('accessory')
+  const webPreferences = {
+    preload: join(__dirname, '../preload/index.js'),
+    sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
+    devTools: !app.isPackaged
+  }
   const window = new BrowserWindow({
     width, minWidth: width, maxWidth: width,
     height, minHeight: height, maxHeight: height,
     resizable: false, maximizable: false, fullscreenable: false,
-    frame: false, show: false, backgroundColor: '#0d0e14', icon,
+    frame: false, show: false, skipTaskbar: true, backgroundColor: '#0d0e14', icon,
     title: 'AI Interview Assistant', autoHideMenuBar: true,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
-      devTools: !app.isPackaged
-    }
+    webPreferences
   })
   mainWindow = window
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -52,27 +56,77 @@ async function launch() {
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   attachDesktop(window, entry, preferences)
 
-  const isMac = process.platform === 'darwin'
   Menu.setApplicationMenu(isMac ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }
   ]) : null)
-  if (isMac) app.dock?.setIcon(icon)
-  tray = new Tray(icon.resize({ width: 18, height: 18 }))
-  tray.setToolTip('AI Interview Assistant')
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Show AI Interview Assistant', click: restore },
-    { label: 'Minimize', click: () => window.minimize() },
-    { type: 'separator' },
-    { label: 'Quit', click: () => app.quit() }
-  ]))
-  tray.on('double-click', restore)
+  const markerSize = 48
+  const markerURL = new URL(entry)
+  markerURL.searchParams.set('view', 'restore')
+  const marker = new BrowserWindow({
+    width: markerSize, height: markerSize, frame: false, transparent: true, show: false,
+    alwaysOnTop: true, skipTaskbar: true, resizable: false, minimizable: false, maximizable: false,
+    fullscreenable: false, closable: false, icon, title: 'Restore AI Interview Assistant',
+    webPreferences
+  })
+  restoreWindow = marker
+  marker.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  marker.webContents.on('will-navigate', (event) => event.preventDefault())
+  marker.webContents.on('will-attach-webview', (event) => event.preventDefault())
+  ipcMain.handle('restoreWindow', (event, ...args: unknown[]) => {
+    if (args.length !== 1 || args[0] !== undefined ||
+        event.sender !== marker.webContents || event.senderFrame !== marker.webContents.mainFrame ||
+        marker.webContents.getURL() !== markerURL.href || !marker.isVisible()) {
+      return { ok: false, error: 'The restore action is not available in this window.' }
+    }
+    restore()
+    return { ok: true, value: undefined }
+  })
+
   window.once('ready-to-show', () => window.show())
   window.once('closed', () => {
-    tray?.destroy()
-    tray = null
     mainWindow = null
+    restoreWindow = null
+    ipcMain.removeHandler('restoreWindow')
+    marker.destroy()
+  })
+  // Show the main app even if its optional restore icon fails to load.
+  const markerReady = marker.loadURL(markerURL.href).then(() => true, (error: unknown) => {
+    console.error('Restore icon failed to load:', error instanceof Error ? error.name : 'unknown')
+    return false
   })
   await window.loadURL(entry)
+  if (!await markerReady || window.isDestroyed()) {
+    if (!window.isDestroyed()) dialog.showErrorBox('Hide shortcut unavailable', 'The floating restore icon could not load.')
+    return
+  }
+
+  function toggleWindow() {
+    if (!window.isVisible() || window.isMinimized()) {
+      restore()
+      return
+    }
+    const { x, y, width, height } = screen.getDisplayMatching(window.getBounds()).workArea
+    marker.setPosition(x + width - markerSize - 16, y + height - markerSize - 16)
+    window.hide()
+    marker.showInactive()
+  }
+
+  const failedShortcuts = new Set(
+    (isMac ? ['Command', 'Control'] : ['Control'])
+      .filter((modifier) => !globalShortcut.register(`${modifier}+Shift+H`, toggleWindow))
+  )
+  if (failedShortcuts.size) {
+    console.warn('Could not register global hide shortcuts:', [...failedShortcuts].join(', '))
+    for (const shortcutWindow of [window, marker]) {
+      shortcutWindow.webContents.on('before-input-event', (event, input) => {
+        const modifier = input.meta && !input.control ? 'Command' : input.control && !input.meta ? 'Control' : ''
+        if (input.type !== 'keyDown' || !input.shift || input.alt || input.key.toLowerCase() !== 'h' ||
+            !failedShortcuts.has(modifier)) return
+        event.preventDefault()
+        if (!input.isAutoRepeat) toggleWindow()
+      })
+    }
+  }
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -80,7 +134,10 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.setAppUserModelId('com.aiinterview.assistant')
   app.on('second-instance', restore)
-  app.on('activate', restore)
+  app.on('activate', () => {
+    if (!restoreWindow?.isVisible()) restore()
+  })
+  app.on('will-quit', () => globalShortcut.unregisterAll())
   app.on('window-all-closed', () => app.quit())
   app.whenReady().then(launch).catch((error: unknown) => {
     dialog.showErrorBox('Unable to start AI Interview Assistant', error instanceof UserError

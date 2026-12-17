@@ -101,6 +101,13 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     if (!session) stopSessionWork()
     if (trusted()) contents.send('sessionChanged', session)
   })
+  if (process.platform === 'darwin') {
+    contents.on('before-input-event', (_event, input) => {
+      // Let the workspace handle Cmd+C without overriding Chromium's normal text copy.
+      contents.setIgnoreMenuShortcuts(Boolean(sessions.current()) && !settingsOpen &&
+        input.meta && !input.control && !input.shift && !input.alt && input.key.toLowerCase() === 'c')
+    })
+  }
   contents.on('did-start-loading', () => {
     stopSessionWork()
     settingsOpen = false
@@ -191,6 +198,11 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
         !openAI.catalog.speechModels.includes(settings.speechModel))) {
       throw new UserError('Choose an available transcription model in Settings.')
     }
+    if (settings.speechModel !== preferences.settings.speechModel) {
+      for (const [key, controller] of pending) {
+        if (key.startsWith('transcribe:')) controller.abort()
+      }
+    }
     const next = { ...preferences, settings }
     savePreferences(next)
     preferences = next
@@ -226,15 +238,17 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     const next = { ...preferences, config, settings: { ...preferences.settings, style, natural } }
     savePreferences(next)
     preferences = next
-    sessions.start(config)
+    sessions.start(config, style, natural)
     return next.settings
   })
   handle('endSession', z.void(), () => sessions.end())
   handle('ask', questionSchema, ({ question, requestId }, signal) => {
-    const { config } = sessions.active()
+    const session = sessions.active()
     const { key, catalog } = requireConnection()
     if (!catalog.text.includes(preferences.settings.model)) throw new UserError('Choose an available model in Settings.')
-    return answer(key, question, config, preferences.settings, signal, (text) => {
+    return answer(key, question, session.config, {
+      ...preferences.settings, style: session.style, natural: session.natural
+    }, signal, (text) => {
       if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
     })
   })
@@ -285,7 +299,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     systemAudioEnabled = true
     return true
   })
-  handle('transcribe', audioSchema, async ({ audio, source }, signal) => {
+  handle('transcribe', audioSchema, async ({ audio, source, requestId, timestamp, generation }, signal) => {
     sessions.active()
     if (source === 'microphone' ? !micEnabled : !systemAudioEnabled) {
       throw new UserError(`Enable ${source === 'microphone' ? 'the microphone' : 'system audio'} before transcribing.`)
@@ -296,6 +310,10 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     if (!model || !catalog.speechModels.includes(model)) {
       throw new UserError('Choose an available transcription model in Settings.')
     }
-    return transcribe(key, audio, model, signal)
+    return transcribe(key, audio, model, signal, (text) => {
+      if (!signal.aborted && trusted()) {
+        contents.send('transcriptionDelta', { requestId, source, timestamp, generation, text })
+      }
+    })
   }, ({ source }) => `transcribe:${source}`)
 }
