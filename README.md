@@ -6,12 +6,12 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 
 ## Phase 1 features
 
-- Save the company, position, job description, instructions and Short, Balanced or Detailed response length. Scenario answers use STAR; code and explanations are included when requested.
+- Save the company, position, job description, and instructions. In Setup, choose a response style, Short/Balanced/Detailed length, and whether to use conversational language. Scenario answers use STAR; code and explanations are included when requested.
 - Start a session with no time limit. Pause, resume or end it yourself.
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
 - Dictate with a selected microphone, monitor input level, edit the transcript, then submit it yourself.
 - Read an answer aloud with a local system voice, playback volume and an output selector where available.
-- Connect to OpenAI from Settings, load available models on launch, set a local token budget, and adjust AI preferences and shortcuts.
+- Connect to OpenAI from Settings, load available models on launch, and adjust the response limit, screen opacity, and shortcuts.
 - Use a fixed 620 × 580 window with a Settings gear and Close in the title bar.
 - Minimize and restore normally, use the system tray/menu bar, and adjust the window opacity and OS capture protection.
 

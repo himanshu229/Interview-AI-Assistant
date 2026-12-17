@@ -30,13 +30,13 @@ The main process creates a fixed-size 620 × 580 window in logical pixels and di
 | `snapshot`, `saveSettings` | Return non-key application state; validate and persist preferences |
 | `setSettingsOpen` | Use full opacity for Settings and restore saved opacity for Setup and Session |
 | `openAIStatus`, `manageOpenAI` | Return startup status; validate and save a new key, retry a failed reconnect, or confirm deletion |
-| `startSession`, `controlSession` | Persist setup; start, pause, resume or end the current session |
+| `startSession`, `controlSession` | Persist interview context and answer preferences; start, pause, resume or end the current session |
 | `ask` | Combine trusted session state with one question and stream text tagged with its request ID |
 | `microphone`, `transcribe` | Request explicit consent and OS access; process an explicitly approved audio clip |
 | `speak`, `stopSpeech` | Generate local speech or abort pending synthesis |
 | `closeWindow` | Close the window, confirming first if a session is open |
 
-The main process returns a success value or a safe error description. Preload converts failed replies to rejected promises. Raw provider and OS exceptions are not sent to the UI; OpenAI messages are redacted before display. Session changes and answer fragments use `sessionChanged` and `answerDelta`. `tokenUsageChanged` updates the local cumulative count in Settings.
+The main process returns a success value or a safe error description. Preload converts failed replies to rejected promises. Raw provider and OS exceptions are not sent to the UI; OpenAI messages are redacted before display. Session changes and answer fragments use `sessionChanged` and `answerDelta`.
 
 ## Session lifecycle
 

@@ -27,11 +27,10 @@ export function loadPreferences(): Preferences {
   if (!existsSync(preferencesPath())) {
     return {
       config: null,
-      tokensUsed: 0,
       settings: {
-        model: '', temperature: 0.6, maxTokens: 2048, style: 'Direct',
+        model: '', maxTokens: 2048, style: 'Structured',
         focusKey: 'K', pauseKey: 'P', protectWindow: true, windowOpacity: defaultWindowOpacity,
-        natural: true, tokenBudget: null
+        natural: true
       }
     }
   }

@@ -33,7 +33,7 @@ npm start
 Only one instance runs at a time. Use the tray/menu bar to restore a minimized window. Close the window or choose **Quit** to exit.
 
 The desktop window is fixed at 620 × 580 logical pixels. Use the title bar's gear icon for **Settings** and **×** to close. The title bar has no minimize or maximize buttons.
-Under **Window privacy**, set Setup and Session opacity from 40% to 100% (default 80%). Settings itself always opens at 100% opacity. Capture protection is enabled for new profiles; existing choices are preserved. Preferences save automatically.
+In **Settings**, **Screen opacity** applies to Setup and Session (40% to 100%; default 80%). Settings itself always opens at 100% opacity. The **Invisible** toggle uses platform capture protection and cannot guarantee exclusion from screen sharing. It is enabled for new profiles; existing choices are preserved. Preferences save automatically.
 
 ## Configure OpenAI
 
@@ -44,12 +44,10 @@ Under **Window privacy**, set Setup and Session opacity from 40% to 100% (defaul
 
 If reconnection fails, Settings shows the reason and lets you retry or delete the saved key. If credentials are rejected, check your project key and model access. An accepted key does not guarantee billing eligibility or access to every inference or transcription endpoint.
 
-**Settings → Token budget** shows cumulative input and output tokens reported to this installation. Enter a local budget to show the remaining amount. This does not read your OpenAI quota or stop requests when you reach zero. Requests with no reported token usage, including duration-based transcription, are not counted.
-
 ## Run a session
 
-- Enter company and position, choose Short, Balanced, or Detailed, and optionally add custom instructions and a job description. **Start Session** saves these preferences and opens a session with no time limit.
-- Answers are technical by default. Scenario and behavioral answers use Situation, Task, Action, and Result (STAR). Code and explanations are included when the question asks for code. Toggle **Human and natural language** under **Settings → AI preferences**.
+- Enter company and position, choose a response style and length, and optionally add custom instructions and a job description. New profiles default to **Structured**, **Balanced**, and **On** for **Human and natural language**. **Start Session** saves these preferences and opens a session with no time limit.
+- Answers are technical by default. Scenario and behavioral answers use Situation, Task, Action, and Result (STAR). Code and explanations are included when the question asks for code.
 - Type a question, then press **Enter** or **Submit**. **Shift+Enter** inserts a line. Default focus and pause/resume shortcuts are **Cmd/Ctrl+Shift+K** and **Cmd/Ctrl+Shift+P**; configure their final letters in Settings.
 - For voice input, click **Mic**, confirm permission, select a device, then press **Record**. **Stop & transcribe** sends that clip to OpenAI. Review or edit the transcript before submitting. **Discard recording** deletes the clip without sending it. If access is denied, check microphone privacy settings for the app (Electron in development).
 - For read-aloud, enable **Speaker**, choose an available output and volume, then press **Read aloud** after an answer finishes. Use **Stop playback** to interrupt it.
@@ -59,7 +57,7 @@ Use assistance and recording only when allowed by the interview rules and everyo
 
 ## Local files
 
-The app uses Electron's per-user `userData` directory, typically `~/Library/Application Support/AI Interview Assistant` on macOS or `%APPDATA%\AI Interview Assistant` on Windows. `preferences.json` is plain local configuration, including company, role, job description, instructions, and token totals. The job description and instructions are sent with each answer request. On macOS, `openai-enclave.bin` contains ciphertext and a hardware-wrapped key. On Windows, `openai.bin` uses DPAPI. Neither credential file is portable, and there is no plaintext fallback.
+The app uses Electron's per-user `userData` directory, typically `~/Library/Application Support/AI Interview Assistant` on macOS or `%APPDATA%\AI Interview Assistant` on Windows. `preferences.json` is plain local configuration, including company, role, job description, and instructions. The job description and instructions are sent with each answer request. On macOS, `openai-enclave.bin` contains ciphertext and a hardware-wrapped key. On Windows, `openai.bin` uses DPAPI. Neither credential file is portable, and there is no plaintext fallback.
 
 Upgrading on macOS: enter the key again, or create a replacement key in your OpenAI project. The app does not open or delete the legacy `openai.bin` or access its Keychain entry. After the new connection works, you may remove that legacy file yourself and revoke any old API key you no longer use.
 

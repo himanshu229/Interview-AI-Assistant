@@ -49,15 +49,11 @@ export function connectDesktop() {
   const unsubscribe = window.desktop.onSession((session) => {
     update(session ? { session, config: session.config } : { session })
   })
-  const unsubscribeUsage = window.desktop.onTokenUsage((tokensUsed) => update({ tokensUsed }))
   window.desktop.snapshot().then(async (snapshot) => {
     useApp.setState({ snapshot })
     if (snapshot.openAI.status === 'checking') {
       update({ openAI: await window.desktop.openAIStatus() })
     }
   }).catch(report)
-  return () => {
-    unsubscribe()
-    unsubscribeUsage()
-  }
+  return unsubscribe
 }

@@ -16,7 +16,7 @@ const configFields = {
   instructions: z.string().trim().max(maxInstructionsLength)
 }
 
-export const configSchema = z.strictObject({
+const configSchema = z.strictObject({
   ...configFields,
   jobDescription: z.string().trim().max(maxJobDescriptionLength),
   responseLength: z.enum(responseLengths)
@@ -38,20 +38,19 @@ export const modelSchema = z.string().max(200)
 
 const settingsFields = z.strictObject({
   model: z.union([z.literal(''), modelSchema]),
-  temperature: z.number().min(0).max(2),
   maxTokens: z.int().min(64).max(16_384),
   style: z.enum(styles),
   focusKey: z.enum(shortcutKeys),
   pauseKey: z.enum(shortcutKeys),
   protectWindow: z.boolean(),
   windowOpacity: z.int().min(minWindowOpacity).max(100),
-  natural: z.boolean(),
-  tokenBudget: z.int().positive().nullable()
+  natural: z.boolean()
 })
 const distinctShortcuts = (settings: Pick<Settings, 'focusKey' | 'pauseKey'>) => settings.focusKey !== settings.pauseKey
 const shortcutError = 'Choose different shortcuts.'
 
 export const settingsSchema = settingsFields.refine(distinctShortcuts, shortcutError)
+export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
 
 export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   config: z.union([configSchema, legacyConfigSchema]).nullable(),
@@ -60,11 +59,15 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
     windowHeight: z.int().optional(),
     windowOpacity: settingsFields.shape.windowOpacity.default(defaultWindowOpacity),
     natural: settingsFields.shape.natural.optional(),
-    tokenBudget: settingsFields.shape.tokenBudget.default(null)
+    temperature: z.number().min(0).max(2).optional(),
+    tokenBudget: z.int().positive().nullable().optional()
   }).refine(distinctShortcuts, shortcutError),
-  tokensUsed: z.int().nonnegative().default(0)
-}).transform(({ config, settings, tokensUsed }): Preferences => {
-  const { windowWidth: _legacyWidth, windowHeight: _legacyHeight, natural, ...windowSettings } = settings
+  tokensUsed: z.int().nonnegative().optional()
+}).transform(({ config, settings }): Preferences => {
+  const {
+    windowWidth: _legacyWidth, windowHeight: _legacyHeight, temperature: _legacyTemperature,
+    tokenBudget: _legacyBudget, natural, ...currentSettings
+  } = settings
   let sessionConfig: SessionConfig | null = config && 'responseLength' in config ? config : null
   if (config && 'formats' in config) {
     sessionConfig = {
@@ -75,8 +78,7 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   }
   return {
     config: sessionConfig,
-    settings: { ...windowSettings, natural: natural ?? (config && 'natural' in config ? config.natural : true) },
-    tokensUsed
+    settings: { ...currentSettings, natural: natural ?? (config && 'natural' in config ? config.natural : true) }
   }
 })
 

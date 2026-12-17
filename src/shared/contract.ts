@@ -1,5 +1,10 @@
 export const responseLengths = ['Short', 'Balanced', 'Detailed'] as const
 export const styles = ['Direct', 'Structured', 'Example-led'] as const
+export const styleDescriptions: Record<(typeof styles)[number], string> = {
+  Direct: 'Leads with the answer.',
+  Structured: 'Organizes the answer into steps, bullets, or sections.',
+  'Example-led': 'Starts with a practical example, then explains the idea.'
+}
 export const shortcutKeys = ['F', 'J', 'K', 'L', 'M', 'P', 'Q', 'T'] as const
 export const maxQuestionLength = 12_000
 export const maxInstructionsLength = 4_000
@@ -18,7 +23,6 @@ export interface SessionConfig {
 
 export interface Settings {
   model: string
-  temperature: number
   maxTokens: number
   style: (typeof styles)[number]
   focusKey: (typeof shortcutKeys)[number]
@@ -26,7 +30,10 @@ export interface Settings {
   protectWindow: boolean
   windowOpacity: number
   natural: boolean
-  tokenBudget: number | null
+}
+
+export interface SessionSetup extends Pick<Settings, 'style' | 'natural'> {
+  config: SessionConfig
 }
 
 export const initialConfig: SessionConfig = {
@@ -40,7 +47,6 @@ export const initialConfig: SessionConfig = {
 export interface Preferences {
   config: SessionConfig | null
   settings: Settings
-  tokensUsed: number
 }
 
 export interface Session {
@@ -63,12 +69,6 @@ export interface Snapshot extends Preferences {
   isMac: boolean
 }
 
-// The models endpoint supplies IDs, not sampling capabilities. Omit temperature
-// for reasoning models and unfamiliar families rather than sending a bad request.
-export function supportsTemperature(model: string): boolean {
-  return /^(?:ft:)?gpt-4(?:o|\.1)(?:-|:|$)/.test(model)
-}
-
 export type SessionAction = 'pause' | 'resume' | 'end'
 export interface AnswerDelta {
   requestId: string
@@ -81,7 +81,7 @@ export interface Commands {
   saveSettings: [Settings, Settings]
   openAIStatus: [void, OpenAIConnection]
   manageOpenAI: [OpenAIAction, OpenAIConnection]
-  startSession: [SessionConfig, void]
+  startSession: [SessionSetup, Settings]
   controlSession: [SessionAction, void]
   ask: [{ question: string; requestId: string }, void]
   microphone: [boolean, boolean]
@@ -97,6 +97,5 @@ export type Desktop = {
   [K in keyof Commands]: (payload: Commands[K][0]) => Promise<Commands[K][1]>
 } & {
   onSession: (listener: (session: Session | null) => void) => () => void
-  onTokenUsage: (listener: (tokensUsed: number) => void) => () => void
   onDelta: (listener: (delta: AnswerDelta) => void) => () => void
 }

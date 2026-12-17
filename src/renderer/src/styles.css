@@ -159,22 +159,18 @@
   }
   .page.setup-page {
     max-width: 720px;
-    min-height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+    padding-block: 8px 12px;
   }
   .setup-layout { display: grid; gap: 16px; }
   .page-heading { margin-bottom: 25px; }
   .settings-grid {
     display: grid;
-    gap: 22px;
-    grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+    gap: 16px;
   }
   .setup-form { display: flex; flex-direction: column; }
   .two-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .two-fields label { min-width: 0; }
-  .setup-form .two-fields:not(.context-fields) { margin: 22px 0 19px; }
+  .setup-form .identity-fields { margin: 22px 0 19px; }
   .field-with-icon, .select-wrap { display: flex; align-items: center; position: relative; min-width: 0; }
   .field-with-icon svg, .select-wrap svg { pointer-events: none; position: absolute; left: 13px; color: #7e8397; }
   .select-wrap svg { left: auto; right: 11px; color: #aaaec2; }
@@ -185,7 +181,11 @@
   .instructions textarea { height: 112px; padding-bottom: 26px; }
   .char-count { position: absolute; bottom: 9px; right: 13px; color: var(--dim); font-size: 11px; font-weight: 450; }
   .setup-form hr { margin: 25px 0 23px; }
-  .format-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+  .answer-choice { min-width: 0; }
+  .answer-choice legend { font-weight: 610; color: #f5f5fb; }
+  .answer-controls { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); margin-top: 12px; }
+  .format-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+  .language-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .format-option {
     display: flex;
     align-items: center;
@@ -202,7 +202,10 @@
   }
   .format-option:hover { border-color: #62557f; }
   .format-option.selected { border-color: #8763ed; background: #8965ff16; color: #f2efff; }
-  .format-option input { accent-color: var(--accent); }
+  .format-option input { accent-color: var(--accent); flex-shrink: 0; }
+  .style-options .format-option { align-items: flex-start; }
+  .style-options .format-option input { margin-top: 3px; }
+  .style-options small { display: block; line-height: 1.35; }
   .check-control { display: inline-flex; position: relative; flex-shrink: 0; }
   .check-control input { position: absolute; opacity: 0; width: 100%; height: 100%; }
   .check-control > span {
@@ -228,15 +231,14 @@
   .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 100%; background: currentColor; }
   .positive { color: var(--green); }
   .status-label.positive { background: #6ddcb411; }
-  .start-button { min-height: 52px; font-size: 15px; border-radius: 12px; gap: 11px; letter-spacing: -.01em; }
-  .save-hint { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: -4px; font-size: 12px; color: var(--dim); }
+  .start-button { min-height: 40px; font-size: 13px; border-radius: 12px; gap: 8px; letter-spacing: -.01em; }
   .error-notice, .session-banner { display: flex; align-items: center; gap: 10px; padding: 11px 14px; color: var(--red); background: #2c1d26; border: 1px solid #ff949829; border-radius: 10px; font-size: 13px; }
   .error-notice .icon-button { margin: -6px; }
   .app-error { z-index: 3; position: absolute; right: 24px; top: 72px; max-width: 420px; box-shadow: 0 5px 20px #0005; }
 
   .settings-page .error-notice { margin-bottom: 15px; }
   .settings-page .page-heading .icon-button { width: 38px; min-height: 38px; }
-  .settings-panel { display: flex; flex-direction: column; gap: 17px; font-size: 13px; color: #dedfea; }
+  .settings-panel { display: flex; flex-direction: column; gap: 13px; font-size: 13px; color: #dedfea; }
   .settings-panel .secondary { min-height: 33px; font-size: 12px; padding: 0 11px; }
   .settings-panel .help { color: var(--muted); }
   .settings-panel output { color: var(--lavender); font-variant-numeric: tabular-nums; }
@@ -296,7 +298,6 @@
 
 @media (max-width: 995px) {
   .page, .workspace { width: calc(100% - 44px); }
-  .settings-grid { gap: 16px; }
   .format-option { padding-inline: 10px; font-size: 12px; gap: 8px; }
   .two-fields { gap: 10px; }
   .two-fields input { font-size: 12px; }
@@ -307,9 +308,8 @@
 @media (max-height: 745px) {
   .page { padding-block: 20px; }
   .page-heading { margin-bottom: 17px; }
-  .page-heading h1 { font-size: 23px; }
   .setup-form { padding-block: 21px; }
-  .setup-form .two-fields:not(.context-fields) { margin: 15px 0; }
+  .setup-form .identity-fields { margin: 15px 0; }
   .setup-form hr { margin: 17px 0; }
   .instructions textarea { height: 94px; }
   .setup-layout { gap: 14px; }
@@ -319,18 +319,15 @@
 @media (max-height: 695px) {
   .title-bar { flex-basis: 52px; }
   .page { padding-block: 11px; }
+  .page.setup-page { padding-block: 8px 12px; }
   .page-heading { margin-bottom: 13px; }
-  .page-heading h1 { font-size: 21px; }
   .setup-form { padding-block: 16px; }
-  .setup-form .two-fields:not(.context-fields) { margin: 11px 0; }
+  .setup-form .identity-fields { margin: 11px 0; }
   .instructions textarea { height: 84px; }
   .setup-form hr { margin: 14px 0; }
-  .format-grid { margin-top: 12px; row-gap: 8px; }
   .format-option { min-height: 40px; }
-  .start-button { min-height: 46px; }
 }
 @media (max-width: 810px) {
-  .settings-grid { grid-template-columns: minmax(0, 1fr); }
   .title-context { display: none; }
   .audio-panel { flex-wrap: wrap; }
 }
@@ -343,15 +340,17 @@
 @media (max-width: 560px) {
   .two-fields { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 440px) {
+  .style-options { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-height: 600px) {
-  .setup-layout { gap: 12px; }
+  .setup-layout { gap: 8px; }
   .setup-form { padding-block: 14px; }
   .setup-form label { row-gap: 6px; }
-  .setup-form .two-fields:not(.context-fields) { margin-block: 8px; }
-  .setup-form .two-fields input { height: 39px; }
-  .setup-form .instructions textarea { height: 68px; }
+  .setup-form .identity-fields { margin-block: 8px; }
+  .setup-form .field-with-icon input { height: 39px; }
+  .setup-form .instructions textarea { height: 96px; }
   .setup-form hr { margin-block: 10px; }
-  .setup-form .format-grid { margin-top: 10px; }
   .setup-form .format-option { min-height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -46,7 +46,7 @@ function App() {
       <div className="screen" hidden={settingsOpen}>
         {session
           ? <Workspace key={session.id} session={session} snapshot={snapshot} />
-          : <Setup savedConfig={snapshot.config} />}
+          : <Setup savedConfig={snapshot.config} defaults={snapshot.settings} />}
       </div>
       {settingsOpen && <div className="screen"><Settings snapshot={snapshot} /></div>}
     </>

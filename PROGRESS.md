@@ -9,7 +9,8 @@
 - Simplified setup to one column with Start Session below the interview form. OpenAI configuration is available only in Settings.
 - Locked the window to 620 × 580. Removed the saved size controls and left only the Settings gear and Close in the title bar.
 - Replaced the native key dialog and manual connection test with inline key entry, validation before saving, and automatic reconnection on launch. macOS now stores the key using Secure Enclave without accessing the old Keychain credential.
-- Added a local token budget, Short/Balanced/Detailed answer lengths, job-description context, and default STAR formatting for scenarios. Moved natural language to Settings and added adjustable window opacity.
+- Added Short/Balanced/Detailed answer lengths, job-description context, default STAR formatting for scenarios, and adjustable window opacity.
+- Grouped response style, length and natural-language choices in Setup. Simplified Settings to three ordered sections and retired the local token budget and temperature slider.
 - Configured Electron Builder for macOS and Windows. Added the setup, architecture and implementation guides.
 
 ## Local verification
@@ -28,7 +29,9 @@ Both installers were generated in `release/`. The macOS arm64 DMG passed `hdiuti
 
 No test files, suites or mock AI answers were added to the app.
 
-The Node 24 build passed. An isolated Electron run verified the 620 × 580 setup layout, preference migration, the 80% default opacity and its saved override, and persistence of 310 reported tokens used / 690 remaining against a 1,000-token budget. The OpenAI responses were local fixtures; live quota and actual sharing-app capture behavior were not tested.
+Prior isolated Electron runs verified the 620 × 580 window, preference migration, and the 80% default opacity and its saved override. Live quota and actual sharing-app capture behavior were not tested.
+
+The simplified Setup and Settings passed the Node 24 build and an isolated Electron check. Start Session remained visible at 620 × 580. Offline OpenAI fixtures verified connection, saved response choices, removal of old budget fields, and temperature handling for supported and unsupported models.
 
 ## Known limitations and pending work
 

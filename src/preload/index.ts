@@ -31,7 +31,6 @@ const desktop: Desktop = {
   stopSpeech: command('stopSpeech'),
   closeWindow: command('closeWindow'),
   onSession: (listener) => subscribe('sessionChanged', listener),
-  onTokenUsage: (listener) => subscribe('tokenUsageChanged', listener),
   onDelta: (listener) => subscribe('answerDelta', listener)
 }
 

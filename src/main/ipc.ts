@@ -7,7 +7,7 @@ import { synthesize } from './native'
 import { answer, fetchModels, transcribe } from './openai'
 import { SessionManager } from './session'
 import { hasLegacyMacKey, readKey, removeKey, savePreferences, storeKey } from './storage'
-import { apiKeySchema, audioSchema, configSchema, questionSchema, settingsSchema, UserError } from './validation'
+import { apiKeySchema, audioSchema, questionSchema, sessionSetupSchema, settingsSchema, UserError } from './validation'
 
 const openAIActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('connect'), key: apiKeySchema }),
@@ -120,21 +120,6 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     window.setOpacity(settingsOpen ? 1 : preferences.settings.windowOpacity / 100)
   }
 
-  function recordTokens(tokens: number | undefined) {
-    if (tokens === undefined || tokens === 0) return
-    const tokensUsed = preferences.tokensUsed + tokens
-    if (!Number.isSafeInteger(tokens) || tokens < 0 || !Number.isSafeInteger(tokensUsed)) {
-      throw new UserError('Could not record the token count reported by OpenAI.')
-    }
-    preferences = { ...preferences, tokensUsed }
-    if (trusted()) contents.send('tokenUsageChanged', tokensUsed)
-    try {
-      savePreferences(preferences)
-    } catch (error) {
-      throw new UserError('Could not save token usage to disk. Check local disk space and permissions.', { cause: error })
-    }
-  }
-
   applyWindowSettings()
   contents.session.setPermissionCheckHandler((sender, permission, _origin, details) => {
     if (sender !== contents || !trusted() || !details.isMainFrame) return false
@@ -195,19 +180,20 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     }
     return connectionStatus()
   })
-  handle('startSession', configSchema, (config) => {
+  handle('startSession', sessionSetupSchema, ({ config, style, natural }) => {
     if (sessions.current()) throw new UserError('End the current session first.')
-    const next = { ...preferences, config }
+    const next = { ...preferences, config, settings: { ...preferences.settings, style, natural } }
     savePreferences(next)
     preferences = next
     sessions.start(config)
+    return next.settings
   })
   handle('controlSession', z.enum(['pause', 'resume', 'end']), (action) => sessions.control(action))
   handle('ask', questionSchema, ({ question, requestId }, signal) => {
     const { config } = sessions.running()
     const { key, catalog } = requireConnection()
     if (!catalog.text.includes(preferences.settings.model)) throw new UserError('Choose an available model in Settings.')
-    return answer(key, question, config, preferences.settings, signal, recordTokens, (text) => {
+    return answer(key, question, config, preferences.settings, signal, (text) => {
       if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
     })
   })
@@ -239,7 +225,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     if (!micEnabled) throw new UserError('Enable the microphone before transcribing.')
     const { key, catalog } = requireConnection()
     if (!catalog.speech) throw new UserError('No transcription model is available to this key.')
-    return transcribe(key, audio, catalog.speech, signal, recordTokens)
+    return transcribe(key, audio, catalog.speech, signal)
   })
   handle('speak', z.string().trim().min(1).max(maxSpeechLength), (text, signal) => {
     sessions.running()
