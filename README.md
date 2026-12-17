@@ -1,19 +1,34 @@
 # AI Interview Assistant
 
-A standalone Electron desktop app for interview practice and interviews where assistance is permitted. Prepare the context, start a session, and submit typed or dictated questions to OpenAI. There is no separate backend or hosted UI.
+A standalone Electron desktop app for interview practice and interviews where assistance is permitted. Prepare the context, start a session, and submit typed questions, live transcripts, or screenshots to OpenAI. There is no separate backend or hosted UI.
 
 The desktop app runs locally. **Answers, model discovery and transcription require an internet connection and your own OpenAI API key.** API usage may incur charges.
 
-## Phase 1 features
+## Features
 
 - Save the company, position, job description, and instructions. In Setup, choose a response style, Short/Balanced/Detailed length, and whether to use conversational language. Scenario answers use STAR; code and explanations are included when requested.
 - Start an unlimited session with a live elapsed-time clock; end it from the header.
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
-- Capture microphone and supported system audio independently. The transcript reads as one continuous line of text; click a phrase to add it to the question.
+- Capture microphone and supported system audio independently. The live transcript stays on one line and follows the newest words as they arrive. Click a finished phrase to add it to the question, or request an answer from the recent transcript.
 - Configure the microphone device and transcription model in Settings. Connect to OpenAI, load available models on launch, and adjust screen opacity.
-- Use a fixed 520 × 480 window. The header shows Microphone, System Audio, the `MM:SS` end-session button, Settings and Close.
-- Hide or restore the window with Ctrl/Cmd+Shift+H or click the floating restore icon. Adjust window opacity and OS capture protection separately.
-- During a session, press Cmd/Ctrl+/ to analyze the full screen or Cmd/Ctrl+Shift+/ to drag-select an area. Change these in **Settings → Keyboard shortcuts**. Requires a vision-capable model.
+- Use a fixed 520 × 480 always-on-top window on macOS and Windows. Snap it to one of nine positions, or hide it and bring it back with the floating restore icon.
+- During a session, analyze the display under the pointer or drag to select an area. The pointer stays a normal arrow; press Escape or right-click to cancel. A vision-capable model streams the answer into the existing response panel. Screenshots are captured only on demand and aren't saved to disk.
+
+## Default keyboard shortcuts
+
+These shortcuts are registered system-wide so they can work while another app is focused. Change the workspace and screenshot bindings in **Settings → Keyboard shortcuts**. Saved custom bindings may differ, and the OS can reserve some combinations.
+
+| Action | Shortcut |
+| --- | --- |
+| Hide or show the assistant | Ctrl/Cmd+Shift+H |
+| Snap the window | Ctrl/Cmd+Arrow keys |
+| Analyze the display under the pointer | Ctrl/Cmd+/ |
+| Analyze a selected area | Ctrl/Cmd+Shift+/ |
+| Focus the question field | Ctrl/Cmd+Shift+C |
+| Clear the question | Ctrl/Cmd+Shift+D |
+| Clear the response | Ctrl/Cmd+Shift+X |
+| Clear the transcript | Ctrl/Cmd+Shift+K |
+| Answer from the recent transcript | Ctrl/Cmd+Shift+Enter |
 
 ## Install and run from source
 
