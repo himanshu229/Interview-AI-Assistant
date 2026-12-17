@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import {
-  defaultShortcuts, defaultWindowOpacity, initialConfig, maxInstructionsLength, maxJobDescriptionLength,
-  maxQuestionLength, minWindowOpacity, responseLengths, shortcutActions, styles
+  defaultScreenshotShortcuts, defaultShortcuts, defaultWindowOpacity, hideShortcut, initialConfig,
+  legacyScreenshotShortcuts, maxInstructionsLength, maxJobDescriptionLength, maxQuestionLength, minWindowOpacity, responseLengths,
+  screenshotActions, shortcutActions, shortcutsOverlap, styles
 } from '../shared/contract'
 import type { Preferences, SessionConfig } from '../shared/contract'
 
@@ -47,6 +48,17 @@ const shortcutsSchema = z.strictObject({
 }).refine((shortcuts) => new Set(Object.values(shortcuts)).size === shortcutActions.length,
   'Each keyboard shortcut must be unique.')
 
+// Letter shortcuts need Shift or Alt so they never replace plain Ctrl/Cmd editing keys in other apps; `/` may stand alone.
+const globalShortcutSchema = z.string().max(40)
+  .regex(/^(?:mod|ctrl|cmd)\+(?:(?:shift\+(?:alt\+)?|alt\+)[a-z]|(?:shift\+)?(?:alt\+)?\/)$/,
+    'Screenshot shortcuts need Ctrl or Cmd with / or with Shift or Alt and a letter.')
+  .refine((shortcut) => !shortcutsOverlap(shortcut, hideShortcut), 'Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
+const screenshotShortcutsSchema = z.strictObject({
+  fullScreen: globalShortcutSchema,
+  selectArea: globalShortcutSchema
+}).refine(({ fullScreen, selectArea }) => !shortcutsOverlap(fullScreen, selectArea),
+  'Each screenshot shortcut must be unique.')
+
 const settingsFields = z.strictObject({
   model: z.union([z.literal(''), modelSchema]),
   speechModel: z.string().max(200),
@@ -56,14 +68,18 @@ const settingsFields = z.strictObject({
   natural: z.boolean(),
   microphoneDevice: z.string().max(256),
   systemAudioSource: z.literal('default'),
-  shortcuts: shortcutsSchema
+  shortcuts: shortcutsSchema,
+  screenshotShortcuts: screenshotShortcutsSchema
 })
 const legacyShortcutKeys = ['F', 'J', 'K', 'L', 'M', 'P', 'Q', 'T'] as const
 const legacyStyles: Record<string, (typeof styles)[number]> = {
   Direct: 'Bullet points', Structured: 'Script + bullets', 'Example-led': 'Full script'
 }
 
-export const settingsSchema = settingsFields
+export const settingsSchema = settingsFields.refine(({ shortcuts, screenshotShortcuts }) =>
+  screenshotActions.every((action) => Object.values(shortcuts)
+    .every((shortcut) => !shortcutsOverlap(screenshotShortcuts[action], shortcut))),
+'A screenshot shortcut matches another keyboard shortcut.')
 export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
 export const shortcutVersion = 1
 
@@ -72,6 +88,7 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   shortcutVersion: z.literal(shortcutVersion).optional(),
   settings: settingsFields.extend({
     shortcuts: shortcutsSchema.default(defaultShortcuts),
+    screenshotShortcuts: screenshotShortcutsSchema.default(defaultScreenshotShortcuts),
     windowWidth: z.int().optional(),
     windowHeight: z.int().optional(),
     windowOpacity: settingsFields.shape.windowOpacity.default(defaultWindowOpacity),
@@ -92,8 +109,11 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   const {
     windowWidth: _legacyWidth, windowHeight: _legacyHeight, temperature: _legacyTemperature,
     tokenBudget: _legacyBudget, maxTokens: _legacyMaxTokens, focusKey: _legacyFocusKey,
-    pauseKey: _legacyPauseKey, natural, shortcuts, ...currentSettings
+    pauseKey: _legacyPauseKey, natural, shortcuts, screenshotShortcuts, ...currentSettings
   } = settings
+  const usesLegacyScreenshotDefaults = screenshotActions.every((action) =>
+    screenshotShortcuts[action] === legacyScreenshotShortcuts[action])
+  const updatedScreenshotShortcuts = usesLegacyScreenshotDefaults ? defaultScreenshotShortcuts : screenshotShortcuts
   const updatedShortcuts = { ...shortcuts }
   if (savedShortcutVersion === undefined) {
     // Migrate old bindings once; an existing custom binding takes priority.
@@ -118,7 +138,7 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   }
   return {
     config: sessionConfig,
-    settings: { ...currentSettings, shortcuts: updatedShortcuts,
+    settings: { ...currentSettings, shortcuts: updatedShortcuts, screenshotShortcuts: updatedScreenshotShortcuts,
       natural: natural ?? (config && 'natural' in config ? config.natural : true) }
   }
 })
@@ -140,3 +160,13 @@ export const audioSchema = z.strictObject({
   timestamp: z.number().int().nonnegative(),
   generation: z.number().int().nonnegative()
 })
+
+export const screenshotRequestSchema = z.strictObject({
+  token: z.uuid(),
+  requestId: z.uuid()
+})
+
+const coordinate = z.number().finite().min(0).max(100_000)
+export const selectionSchema = z.strictObject({
+  x: coordinate, y: coordinate, width: coordinate, height: coordinate
+}).nullable()

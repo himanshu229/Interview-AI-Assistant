@@ -48,8 +48,12 @@ export function connectDesktop() {
     report(new Error('Desktop services are unavailable. Launch AI Interview Assistant using Electron.'))
     return
   }
-  const unsubscribe = window.desktop.onSession((session) => {
+  const unsubscribeSession = window.desktop.onSession((session) => {
     update(session ? { session, config: session.config } : { session })
+  })
+  // The workspace shows screenshot errors during a session; otherwise use the app-level notice.
+  const unsubscribeScreenshot = window.desktop.onScreenshot((event) => {
+    if (event.status === 'error' && !useApp.getState().snapshot?.session) report(new Error(event.message))
   })
   window.desktop.snapshot().then(async (snapshot) => {
     useApp.setState({ snapshot })
@@ -57,5 +61,8 @@ export function connectDesktop() {
       update({ openAI: await window.desktop.openAIStatus() })
     }
   }).catch(report)
-  return unsubscribe
+  return () => {
+    unsubscribeSession()
+    unsubscribeScreenshot()
+  }
 }

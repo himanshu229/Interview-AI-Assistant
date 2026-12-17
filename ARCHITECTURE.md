@@ -34,11 +34,13 @@ The main window is omitted from the macOS Dock and Windows taskbar. Ctrl/Cmd+Shi
 | `openAIStatus`, `manageOpenAI` | Return startup status; validate and save a new key, retry a failed reconnect, or confirm deletion |
 | `startSession`, `endSession` | Persist interview context and answer preferences on start; end the current session and abort pending work |
 | `ask` | Combine trusted session state with one question and stream text tagged with its request ID |
+| `analyzeScreenshot` | Redeem a one-time capture token and stream a vision answer through `answerDelta` |
+| `finishSelection` | Selection overlay only: return the dragged rectangle or `null` to cancel |
 | `microphone`, `systemAudio` | Authorize one capture source for an active session and stop it independently |
 | `transcribe` | Validate a bounded WebM clip and transcribe it with the configured speech model |
 | `closeWindow` | Close the window, confirming first if a session is open |
 
-The main process returns a success value or a safe error description. Preload converts failed replies to rejected promises. Raw provider and OS exceptions are not sent to the UI; OpenAI messages are redacted before display. Session changes and answer fragments use `sessionChanged` and `answerDelta`. Capture permission is limited to the trusted top-level frame, an active session, the enabled source and, for display capture, a user-initiated request.
+The main process returns a success value or a safe error description. Preload converts failed replies to rejected promises. Raw provider and OS exceptions are not sent to the UI; OpenAI messages are redacted before display. Session changes and answer fragments use `sessionChanged` and `answerDelta`; screenshot progress uses `screenshotEvent`. Capture permission is limited to the trusted top-level frame, an active session, the enabled source and, for display capture, a user-initiated request.
 
 ## Session lifecycle
 
@@ -64,10 +66,22 @@ The main process returns a success value or a safe error description. Preload co
 
 Each submission uses the Responses API with streaming and `store: false`. Instructions specify answer length and style, company and job description context, natural language, technical defaults, code on request, and STAR for scenario or behavioral questions. No previous questions are included. Completed, incomplete, refused, interrupted and failed streams are handled. `store: false` is not a promise about OpenAI's broader data retention policies.
 
+## Screenshot analysis
+
+```text
+global shortcut -> main: guards (session, Settings closed, no answer pending, vision model)
+  -> hide assistant -> [area: overlay windows -> finishSelection(rect)]
+  -> desktopCapturer thumbnail -> crop/scale/encode in memory -> one-time token
+  -> reveal assistant (inactive) -> screenshotEvent { ready, token }
+renderer Workspace -> analyzeScreenshot(token) -> OpenAI Responses (input_image) -> answerDelta
+```
+
+[Screenshot module](./src/main/screenshot.ts) owns capture, Retina-aware cropping, size limits and the selection overlay. Overlays load the same renderer bundle with `?view=selection`, use the same sandboxed preload, and can call only `finishSelection`; main checks the sender, top frame and overlay URL. The image data stays in the main process and expires after 30 seconds if unclaimed. Ending the session or closing the window aborts capture and analysis. Screenshot shortcuts are global (`globalShortcut`), validated to require Ctrl/Cmd with `/` (optionally Shift) or with Shift or Alt plus a letter, and must not overlap the hide shortcut or app-local shortcuts. Registration failures are reported back as unavailable. They are stored in `preferences.json` as `screenshotShortcuts`.
+
 ## Audio
 
-The microphone uses `getUserMedia` with the saved input device. At session start the app asks for permission, then captures continuously while enabled. The system-audio button represents computer output, not playback: Windows uses Electron's `desktopCapturer` loopback path; macOS uses the native display-media picker and Electron's system-audio capture path on macOS 14.2 or later. Electron 45 uses CoreAudio Tap on macOS 14.2 and later and requires `NSAudioCaptureUsageDescription`. Unsupported platforms and denied permissions are reported instead of falling back to simulated audio.
+The microphone uses `getUserMedia` with the saved input device. Before a session is created, `checkAccess` rejects platforms without system-audio support and requests microphone and (macOS) Screen Recording access; the renderer then opens the microphone and system audio once each; the session starts only if all succeed, and both sources then capture continuously while enabled. The system-audio button represents computer output, not playback: on Windows and macOS 14.2 or later the main process answers `getDisplayMedia` with a `desktopCapturer` screen source and `audio: 'loopback'`, so no picker is shown. Electron 45 uses CoreAudio Tap on macOS 14.2 and later and requires `NSAudioCaptureUsageDescription`. Unsupported platforms and denied permissions are reported instead of falling back to simulated audio.
 
-System audio starts off. Electron's display-media API requires a user gesture, so capture starts only when the user chooses the System Audio waveform icon in the header. On Windows, Electron's loopback API requires a screen source; its video track is stopped immediately and never stored or sent to OpenAI. On macOS, the OS picker controls source and permissions. These capture paths require runtime verification on target hardware; a successful TypeScript build alone does not establish OS support.
+System audio turns on automatically with the session. The display-media handler no longer requires a user gesture; instead main allows it only during an active session after `systemAudio(true)`, or for the single Setup probe armed by `checkAccess`. The same probe window lets the media permission handler allow one pre-session microphone open. Electron's loopback API requires a screen source; its video track is stopped immediately and never stored or sent to OpenAI. On macOS a missing System Audio Recording permission yields an already-ended track, which `openSystemAudio` reports as an access error. These capture paths require runtime verification on target hardware; a successful TypeScript build alone does not establish OS support.
 
-Each source is recorded into independent 20-second WebM/Opus segments and sent to the selected transcription model. Transcript entries include source labels and timestamps and are kept in memory until the session ends. The transcript shortcut sends the latest two minutes of completed entries, bounded by the existing question length limit, through the same answer IPC as typed questions. Nothing is submitted for an answer automatically. Stopping either source aborts only that source's pending transcription; ending the session stops both. There is no text-to-speech or output playback pipeline.
+Each source is recorded into independent 20-second WebM/Opus segments and sent to the selected transcription model. Transcript entries keep their source and timestamp internally but render as one inline paragraph (system audio tinted) and are kept in memory until the session ends. The transcript shortcut sends the latest two minutes of completed entries, bounded by the existing question length limit, through the same answer IPC as typed questions. Nothing is submitted for an answer automatically. Stopping either source aborts only that source's pending transcription; ending the session stops both. There is no text-to-speech or output playback pipeline.

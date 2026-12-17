@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { AudioLines, Keyboard, KeyRound, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { minWindowOpacity, shortcutActions } from '../../shared/contract'
-import type { OpenAIAction, Settings as AppSettings, ShortcutAction, Snapshot } from '../../shared/contract'
+import { hideShortcut, minWindowOpacity, screenshotActions, shortcutActions, shortcutsOverlap } from '../../shared/contract'
+import type {
+  OpenAIAction, ScreenshotAction, Settings as AppSettings, ShortcutAction, Snapshot
+} from '../../shared/contract'
 import { messageOf, useApp } from './store'
 import { CheckBox, ErrorNotice, Heading, Select, Spinner } from './ui'
 import { DeviceSelect } from './audio/DeviceSelect'
-import { captureShortcut, formatShortcut } from './keyboard'
+import { captureGlobalShortcut, captureShortcut, formatShortcut } from './keyboard'
 
 const shortcutLabels: Record<ShortcutAction, string> = {
   answerFromTranscript: 'Answer from transcript',
@@ -16,12 +18,38 @@ const shortcutLabels: Record<ShortcutAction, string> = {
   clearResponse: 'Clear response'
 }
 
+const screenshotLabels: Record<ScreenshotAction, string> = {
+  fullScreen: 'Analyze full screen',
+  selectArea: 'Analyze selected area'
+}
+
+function ShortcutButton({ label, shortcut, recording, unavailable = false, onToggle, onRecord }: {
+  label: string
+  shortcut: string
+  recording: boolean
+  unavailable?: boolean
+  onToggle: () => void
+  onRecord: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+}) {
+  const shown = recording ? 'Press shortcut...' : formatShortcut(shortcut)
+  return (
+    <div className="shortcut-row">
+      <span>{label}{unavailable && <small> Unavailable. Used by another app or the system.</small>}</span>
+      <button type="button" className="shortcut-record" aria-pressed={recording}
+        aria-label={`${label}: ${recording ? 'press a shortcut' : formatShortcut(shortcut)}`}
+        data-shortcut-capture onClick={onToggle} onKeyDown={onRecord}>
+        {shown}
+      </button>
+    </div>
+  )
+}
+
 export function Settings({ snapshot }: { snapshot: Snapshot }) {
   const { update, showSettings } = useApp()
   const [draft, setDraft] = useState(snapshot.settings)
   const [busy, setBusy] = useState<OpenAIAction['action'] | null>(null)
   const [error, setError] = useState('')
-  const [recordingShortcut, setRecordingShortcut] = useState<ShortcutAction | null>(null)
+  const [recordingShortcut, setRecordingShortcut] = useState<ShortcutAction | ScreenshotAction | null>(null)
   const latest = useRef(snapshot.settings)
   const committed = useRef(snapshot.settings)
   const pendingSave = useRef<Promise<boolean> | null>(null)
@@ -38,9 +66,9 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
     try {
       do {
         const next = latest.current
-        const settings = await window.desktop.saveSettings(next)
+        const saved = await window.desktop.saveSettings(next)
         committed.current = next
-        update({ settings })
+        update(saved)
       } while (latest.current !== committed.current)
       return true
     } catch (error) {
@@ -110,18 +138,57 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
       setError('Use Ctrl/Cmd plus a letter, Enter, or Delete to record a shortcut.')
       return
     }
-    if (shortcut === 'mod+shift+h') {
+    if (shortcut === hideShortcut) {
       setError('Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
       return
     }
-    const conflict = Object.entries(latest.current.shortcuts)
-      .find(([otherAction, value]) => otherAction !== action && value === shortcut)
+    const conflict = shortcutConflict(shortcut, action)
     if (conflict) {
-      setError(`That shortcut is already assigned to ${shortcutLabels[conflict[0] as ShortcutAction]}.`)
+      setError(`That shortcut is already assigned to ${conflict}.`)
       return
     }
     setError('')
     changeSetting('shortcuts', { ...latest.current.shortcuts, [action]: shortcut })
+    setRecordingShortcut(null)
+  }
+
+  // Returns the label of any other action whose shortcut would fire for the same keys.
+  function shortcutConflict(shortcut: string, action: ShortcutAction | ScreenshotAction) {
+    const { shortcuts, screenshotShortcuts } = latest.current
+    const local = shortcutActions.find((other) => other !== action && shortcutsOverlap(shortcut, shortcuts[other]))
+    if (local) return shortcutLabels[local]
+    const screenshot = screenshotActions.find((other) => other !== action &&
+      shortcutsOverlap(shortcut, screenshotShortcuts[other]))
+    return screenshot ? screenshotLabels[screenshot] : ''
+  }
+
+  function recordScreenshotShortcut(event: ReactKeyboardEvent<HTMLButtonElement>, action: ScreenshotAction) {
+    if (recordingShortcut !== action) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.key === 'Escape') {
+      setRecordingShortcut(null)
+      setError('')
+      return
+    }
+    const shortcut = captureGlobalShortcut(event.nativeEvent)
+    if (!shortcut) {
+      if (!['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) {
+        setError('Use Ctrl or Cmd with /, or with Shift or Alt and a letter.')
+      }
+      return
+    }
+    if (shortcutsOverlap(shortcut, hideShortcut)) {
+      setError('Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
+      return
+    }
+    const conflict = shortcutConflict(shortcut, action)
+    if (conflict) {
+      setError(`That shortcut is already assigned to ${conflict}.`)
+      return
+    }
+    setError('')
+    changeSetting('screenshotShortcuts', { ...latest.current.screenshotShortcuts, [action]: shortcut })
     setRecordingShortcut(null)
   }
 
@@ -147,6 +214,31 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
               onChange={() => changeSetting('protectWindow', !latest.current.protectWindow)} />
           </label>
         </section>
+        <section className="panel settings-panel shortcuts">
+          <Heading icon={Keyboard}>Keyboard shortcuts</Heading>
+          {shortcutActions.map((shortcutAction) => (
+            <ShortcutButton key={shortcutAction} label={shortcutLabels[shortcutAction]}
+              shortcut={draft.shortcuts[shortcutAction]} recording={recordingShortcut === shortcutAction}
+              onToggle={() => {
+                setError('')
+                setRecordingShortcut(recordingShortcut === shortcutAction ? null : shortcutAction)
+              }}
+              onRecord={(event) => recordShortcut(event, shortcutAction)} />
+          ))}
+          {screenshotActions.map((screenshotAction) => (
+            <ShortcutButton key={screenshotAction} label={screenshotLabels[screenshotAction]}
+              shortcut={draft.screenshotShortcuts[screenshotAction]}
+              recording={recordingShortcut === screenshotAction}
+              unavailable={snapshot.unavailableScreenshotShortcuts.includes(screenshotAction)}
+              onToggle={() => {
+                setError('')
+                setRecordingShortcut(recordingShortcut === screenshotAction ? null : screenshotAction)
+              }}
+              onRecord={(event) => recordScreenshotShortcut(event, screenshotAction)} />
+          ))}
+          <div className="shortcut-row">Hide or show app <kbd>Ctrl/Cmd+Shift+H</kbd></div>
+          <div className="shortcut-row">Move window <kbd>Ctrl/Cmd+Arrow keys</kbd></div>
+        </section>
         <section className="panel settings-panel">
           <Heading icon={AudioLines}>Audio capture</Heading>
           <label>Microphone device
@@ -163,11 +255,9 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
               <option value="default">Default system audio output</option>
             </Select>
           </label>
-          <p className="help">
-            {snapshot.systemAudioSupported
-              ? 'System audio is captured only after you turn it on in a session and approve the OS prompt.'
-              : 'System-audio capture is not supported on this operating system.'}
-          </p>
+          {!snapshot.systemAudioSupported && (
+            <p className="help">System-audio capture is not supported on this operating system, so sessions cannot start.</p>
+          )}
           {openAI.status === 'connected' && (
             <label>Transcription model
               <Select value={selectedSpeechModel} disabled={!speechModels.length || !!busy}
@@ -177,30 +267,6 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
               </Select>
             </label>
           )}
-        </section>
-        <section className="panel settings-panel shortcuts">
-          <Heading icon={Keyboard}>Keyboard shortcuts</Heading>
-          {shortcutActions.map((shortcutAction) => {
-            const label = shortcutLabels[shortcutAction]
-            const recording = recordingShortcut === shortcutAction
-            return (
-              <div className="shortcut-row" key={shortcutAction}>
-                <span>{label}</span>
-                <button type="button" className="shortcut-record" aria-pressed={recording}
-                  aria-label={`${label}: ${recording ? 'press a shortcut' : formatShortcut(draft.shortcuts[shortcutAction])}`}
-                  data-shortcut-capture
-                  onClick={() => {
-                    setError('')
-                    setRecordingShortcut(recording ? null : shortcutAction)
-                  }}
-                  onKeyDown={(event) => recordShortcut(event, shortcutAction)}>
-                  {recording ? 'Press shortcut...' : formatShortcut(draft.shortcuts[shortcutAction])}
-                </button>
-              </div>
-            )
-          })}
-          <div className="shortcut-row">Hide or show app <kbd>Ctrl/Cmd+Shift+H</kbd></div>
-          <div className="shortcut-row">Move window <kbd>Ctrl/Cmd+Arrow keys</kbd></div>
         </section>
         <section className="panel settings-panel">
           <Heading icon={KeyRound}>OpenAI connection</Heading>

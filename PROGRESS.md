@@ -4,7 +4,7 @@
 
 - Implemented the standalone Electron application, sandboxed preload bridge and React desktop screens.
 - Added local preferences, OS-protected key handling, OpenAI model discovery, streamed answers and highlighted code.
-- Added independent microphone and system-audio capture controls with source-labeled, timestamped OpenAI transcripts.
+- Added independent microphone and system-audio capture controls with OpenAI transcripts shown as one inline paragraph.
 - Added persisted audio-device and transcription-model settings, plus explicit transcript review before adding text to a question.
 - Moved the microphone and system-audio icons into the header before the end-session button, which displays elapsed `MM:SS` from `00:00`.
 - Made the macOS window float above normal applications across desktop Spaces without activating it on launch or adding new settings.
@@ -16,6 +16,7 @@
 - Added Short/Balanced/Detailed answer lengths, job-description context, default STAR formatting for scenarios, and adjustable window opacity.
 - Grouped response style, length and natural-language choices in Setup. Simplified Settings to three ordered sections and retired the local token budget and temperature slider.
 - Configured Electron Builder for macOS and Windows. Added the setup, architecture and implementation guides.
+- Added screenshot analysis: Cmd/Ctrl+Shift+S for the full display and Ctrl+Shift+A for a dragged area, answered by the selected vision model in the existing response panel. Defaults are now Cmd/Ctrl+/ and Cmd/Ctrl+Shift+/, configurable in **Settings → Keyboard shortcuts**.
 
 ## Local verification
 
@@ -41,10 +42,16 @@ The simplified Setup and Settings passed the Node 24 build and an isolated Elect
 
 ## Known limitations and pending work
 
+- Screenshot analysis passed type-checking and the production build. An isolated macOS run (one Retina display, Screen Recording granted) verified shortcut registration, the full-screen capture and token flow, the overlay covering the display with a crosshair, a dragged 400 × 280 selection, the assistant hiding during capture and returning afterwards, and the "Close Settings" guard. The OpenAI image request was not sent with a live key. Windows, multiple monitors, Escape through the global shortcut, and the macOS focus handback after selection were not verified.
+- macOS requires **Screen Recording** permission for screenshots; when it is missing the app shows an error, and the app may need to be restarted after granting it. Protected content (DRM video, some secure windows) may capture as black.
+- The area overlay must take focus for the crosshair and Escape to work, which briefly activates the app on macOS. Cmd/Ctrl+/ is registered system-wide, so it replaces Toggle Comment in editors such as VS Code while the assistant runs (except while Settings is open). On macOS, Cmd+Shift+/ is the system Help-menu search; if the OS refuses it, Settings marks it unavailable.
+- With **Short** length, an over-limit answer is retried once, which uploads the image again.
+- Preferences now include `screenshotShortcuts`; an older build will not read a preferences file saved by this version.
+
 - The current source changes passed TypeScript checking, but live microphone capture, device switching, macOS system-audio capture, Windows WASAPI loopback, and transcription require verification on target hardware and an authorized OpenAI project.
-- System audio is off by default. To start it, click the **System Audio** waveform icon after the session begins. Microphone capture still requests permission at session start.
+- Microphone and System Audio turn on automatically once the session starts; either can be turned off or on again from its header icon. Access is checked at Start Session, and the OS prompts only the first time.
 - Windows loopback uses a primary display source to obtain the system-audio track. The video track is stopped immediately and no frames are stored or sent to OpenAI, but this implementation still uses Electron's display-capture path.
-- macOS system-audio capture requires macOS 14.2 or later and OS permission. Electron uses CoreAudio Tap on macOS 14.2 and later; the native display picker is experimental and may not be available in every runtime environment.
+- macOS system-audio capture requires macOS 14.2 or later and the one-time System Audio Recording permission (CoreAudio Tap, no picker). Verified on macOS 27.2 with Electron 45 that loopback returns a live `System audio` track without a picker, and that Start Session runs the access check and probe before creating the session. By design, sessions are refused on macOS older than 14.2 (no system audio), and the microphone is opened once before the session so a blocked Windows privacy setting is caught (not yet tested on Windows). Not yet verified: Windows, the first-time macOS prompts on a fresh install, and auto-enabled transcription with a live OpenAI key. macOS may require an app restart after granting Screen Recording.
 - No live OpenAI credentials were used. Account-specific model access, actual streamed answers, encrypted key round trips and transcription have not been verified with a real account.
 - Windows was cross-packaged on macOS, not installed or run on Windows. The local builds are not publisher-signed or notarized.
 - A nonfatal macOS Electron helper resource warning appeared during local launches; sandboxing remains enabled. Model availability changes over time. The models endpoint does not advertise complete parameter support. Window capture exclusion is not universal.
@@ -52,3 +59,4 @@ The simplified Setup and Settings passed the Node 24 build and an isolated Elect
 ## Next steps
 
 Configure an authorized API project in Settings and confirm the live service and audio flows on the intended devices. Validate system audio on Windows and macOS, including permission denial, source cancellation and device removal. Before distribution, validate the installed app on both platforms, review the Mac helper warning on a signed build, sign the release artifacts and notarize the macOS build.
+- Move-window shortcuts (Ctrl/Cmd+Arrow) are now system-wide via `globalShortcut` in [index.ts](./src/main/index.ts), like hide/show, so they work while another app is focused; they override text navigation in other apps while the assistant runs. Refused variants fall back to in-app handling. Screenshot shortcuts using `mod` now register both Cmd and Ctrl on macOS (`toAccelerators` in [screenshot.ts](./src/main/screenshot.ts)). Settings lists Keyboard shortcuts before Audio capture.

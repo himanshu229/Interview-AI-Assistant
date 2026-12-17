@@ -7,8 +7,9 @@ import {
   initialConfig, maxInstructionsLength, maxJobDescriptionLength, responseLengths, styleDescriptions, styles
 } from '../../shared/contract'
 import type { SessionConfig, SessionSetup } from '../../shared/contract'
-import { messageOf, useApp } from './store'
+import { useApp } from './store'
 import { ErrorNotice, Heading, Spinner } from './ui'
+import { openSystemAudio, probeMicrophone, systemAudioError } from './audio/systemAudio'
 
 export function Setup({ savedConfig, defaults }: {
   savedConfig: SessionConfig | null
@@ -27,10 +28,15 @@ export function Setup({ savedConfig, defaults }: {
     setError('')
     setStarting(true)
     try {
+      // Ask for microphone, screen and system-audio access first; the session starts only if all work.
+      await window.desktop.checkAccess()
+      await probeMicrophone()
+      const systemAudio = await openSystemAudio()
+      systemAudio.getTracks().forEach((track) => track.stop())
       const settings = await window.desktop.startSession({ config, style, natural })
       update({ settings })
     } catch (error) {
-      setError(messageOf(error))
+      setError(systemAudioError(error))
       setStarting(false)
     }
   }

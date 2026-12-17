@@ -3,6 +3,7 @@ import { AudioLines, AudioLinesOff, Mic, MicOff } from 'lucide-react'
 import type { AudioSource, AudioTranscript } from '../../../shared/contract'
 import { messageOf } from '../store'
 import { AudioCapture } from './AudioCapture'
+import { openSystemAudio, systemAudioError } from './systemAudio'
 
 interface AudioControlsProps {
   active: boolean
@@ -11,17 +12,6 @@ interface AudioControlsProps {
   systemAudioSupported: boolean
   onTranscript: (transcript: AudioTranscript) => void
   onError: (message: string) => void
-}
-
-function systemAudioError(error: unknown) {
-  if (error instanceof DOMException) {
-    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-      return 'System-audio capture was cancelled or permission was denied. Allow access in the OS privacy picker and try again.'
-    }
-    if (error.name === 'NotFoundError') return 'No supported system-audio source is available.'
-    if (error.name === 'NotReadableError') return 'System audio is unavailable. Check OS permissions and try again.'
-  }
-  return messageOf(error)
 }
 
 export function AudioControls({
@@ -34,6 +24,7 @@ export function AudioControls({
   const activeRef = useRef(active)
   const mounted = useRef(true)
   const microphoneRequestingRef = useRef(false)
+  const systemAudioRequestingRef = useRef(false)
   const systemAudioStreamRef = useRef<MediaStream | null>(null)
   activeRef.current = active
   const systemEnabled = systemAudioStream !== null
@@ -77,6 +68,38 @@ export function AudioControls({
     await enableMicrophone()
   }
 
+  const enableSystemAudio = useCallback(async () => {
+    if (!activeRef.current || !systemAudioSupported || systemAudioRequestingRef.current ||
+        systemAudioStreamRef.current) return
+    systemAudioRequestingRef.current = true
+    setSystemAudioRequesting(true)
+    let audioStream: MediaStream | null = null
+    try {
+      const authorized = await window.desktop.systemAudio(true)
+      if (!authorized || !activeRef.current) {
+        if (authorized && mounted.current) await window.desktop.systemAudio(false)
+        return
+      }
+      audioStream = await openSystemAudio()
+      if (!activeRef.current) {
+        audioStream.getTracks().forEach((track) => track.stop())
+        if (mounted.current) await window.desktop.systemAudio(false)
+        return
+      }
+      systemAudioStreamRef.current = audioStream
+      setSystemAudioStream(audioStream)
+    } catch (error) {
+      audioStream?.getTracks().forEach((track) => track.stop())
+      if (mounted.current) {
+        await window.desktop.systemAudio(false).catch((disableError) => onError(messageOf(disableError)))
+      }
+      if (activeRef.current) onError(systemAudioError(error))
+    } finally {
+      systemAudioRequestingRef.current = false
+      setSystemAudioRequesting(false)
+    }
+  }, [onError, systemAudioSupported])
+
   async function toggleSystemAudio() {
     if (systemAudioStream) {
       systemAudioStreamRef.current?.getTracks().forEach((track) => track.stop())
@@ -85,43 +108,8 @@ export function AudioControls({
       await window.desktop.systemAudio(false).catch((error) => onError(messageOf(error)))
       return
     }
-    if (!activeRef.current || !systemAudioSupported || systemAudioRequesting) return
-    setSystemAudioRequesting(true)
     onError('')
-    let displayStream: MediaStream | null = null
-    try {
-      const authorized = await window.desktop.systemAudio(true)
-      if (!authorized || !activeRef.current) {
-        if (authorized && mounted.current) await window.desktop.systemAudio(false)
-        return
-      }
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        audio: true,
-        video: { width: 16, height: 16, frameRate: 1 }
-      })
-      displayStream = stream
-      if (!activeRef.current) {
-        stream.getTracks().forEach((track) => track.stop())
-        if (mounted.current) await window.desktop.systemAudio(false)
-        return
-      }
-      const audioTracks = stream.getAudioTracks()
-      stream.getVideoTracks().forEach((track) => track.stop())
-      if (!audioTracks.some((track) => track.readyState === 'live')) {
-        throw new Error('The selected desktop source did not provide system audio. Check OS permissions and try again.')
-      }
-      const audioStream = new MediaStream(audioTracks)
-      systemAudioStreamRef.current = audioStream
-      setSystemAudioStream(audioStream)
-    } catch (error) {
-      displayStream?.getTracks().forEach((track) => track.stop())
-      if (mounted.current) {
-        await window.desktop.systemAudio(false).catch((disableError) => onError(messageOf(disableError)))
-      }
-      if (activeRef.current) onError(systemAudioError(error))
-    } finally {
-      setSystemAudioRequesting(false)
-    }
+    await enableSystemAudio()
   }
 
   useEffect(() => {
@@ -133,9 +121,11 @@ export function AudioControls({
     }
   }, [])
 
+  // Access was confirmed when the session started, so both sources turn on automatically.
   useEffect(() => {
     if (active) {
       void enableMicrophone()
+      void enableSystemAudio()
       return
     }
     setMicrophoneEnabled(false)
@@ -144,7 +134,7 @@ export function AudioControls({
     setSystemAudioStream(null)
     void window.desktop.microphone(false).catch((error) => onError(messageOf(error)))
     void window.desktop.systemAudio(false).catch((error) => onError(messageOf(error)))
-  }, [active, enableMicrophone, onError])
+  }, [active, enableMicrophone, enableSystemAudio, onError])
 
   return (
     <>

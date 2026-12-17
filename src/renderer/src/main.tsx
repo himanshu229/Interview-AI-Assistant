@@ -6,6 +6,7 @@ import { ErrorNotice, IconButton, Spinner } from './ui'
 import { Setup } from './Setup'
 import { Workspace } from './Workspace'
 import { Settings } from './Settings'
+import { SelectionOverlay } from './SelectionOverlay'
 import logo from '../../../build/icon.svg'
 import type { Session } from '../../shared/contract'
 import './styles.css'
@@ -122,7 +123,11 @@ function App() {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing desktop root.')
-if (new URLSearchParams(location.search).get('view') === 'restore') {
+const view = new URLSearchParams(location.search).get('view')
+if (view === 'selection') {
+  document.documentElement.classList.add('selection-view')
+  createRoot(root).render(<SelectionOverlay />)
+} else if (view === 'restore') {
   document.documentElement.classList.add('restore-view')
   createRoot(root).render(
     <div className="restore-marker">

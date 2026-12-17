@@ -14,6 +14,29 @@ export const defaultShortcuts: KeyboardShortcuts = {
   clearResponse: 'mod+delete'
 }
 
+// Screenshot shortcuts are registered system-wide so they work while another app is focused.
+export const screenshotActions = ['fullScreen', 'selectArea'] as const
+export type ScreenshotAction = (typeof screenshotActions)[number]
+export type ScreenshotShortcuts = Record<ScreenshotAction, string>
+export const defaultScreenshotShortcuts: ScreenshotShortcuts = {
+  fullScreen: 'mod+/',
+  selectArea: 'mod+shift+/'
+}
+// Earlier releases shipped these defaults; saved copies are moved to the current defaults once.
+export const legacyScreenshotShortcuts: ScreenshotShortcuts = {
+  fullScreen: 'mod+shift+s',
+  selectArea: 'ctrl+shift+a'
+}
+export const hideShortcut = 'mod+shift+h'
+
+// `mod` can mean Ctrl or Cmd, so it overlaps either explicit modifier with the same keys.
+export function shortcutsOverlap(first: string, second: string) {
+  const [firstModifier, ...firstKeys] = first.split('+')
+  const [secondModifier, ...secondKeys] = second.split('+')
+  return firstKeys.join('+') === secondKeys.join('+') &&
+    (firstModifier === secondModifier || firstModifier === 'mod' || secondModifier === 'mod')
+}
+
 export const styleDescriptions: Record<(typeof styles)[number], string> = {
   'Bullet points': 'Concise talking points to glance at.',
   'Script + bullets': 'Key bullets with conversational sentences.',
@@ -43,6 +66,7 @@ export interface Settings {
   microphoneDevice: string
   systemAudioSource: string
   shortcuts: KeyboardShortcuts
+  screenshotShortcuts: ScreenshotShortcuts
 }
 
 export interface SessionSetup extends Pick<Settings, 'style' | 'natural'> {
@@ -101,6 +125,7 @@ export interface Snapshot extends Preferences {
   session: Session | null
   openAI: OpenAIConnection
   systemAudioSupported: boolean
+  unavailableScreenshotShortcuts: ScreenshotAction[]
 }
 
 export interface AnswerDelta {
@@ -108,12 +133,24 @@ export interface AnswerDelta {
   text: string
 }
 
+export type ScreenshotEvent =
+  | { status: 'ready'; token: string; action: ScreenshotAction }
+  | { status: 'error'; message: string }
+
+export interface SelectionRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface Commands {
   snapshot: [void, Snapshot]
   setSettingsOpen: [boolean, void]
-  saveSettings: [Settings, Settings]
+  saveSettings: [Settings, Pick<Snapshot, 'settings' | 'unavailableScreenshotShortcuts'>]
   openAIStatus: [void, OpenAIConnection]
   manageOpenAI: [OpenAIAction, OpenAIConnection]
+  checkAccess: [void, void]
   startSession: [SessionSetup, Settings]
   endSession: [void, void]
   ask: [{ question: string; requestId: string }, void]
@@ -126,6 +163,8 @@ export interface Commands {
     timestamp: number
     generation: number
   }, string]
+  analyzeScreenshot: [{ token: string; requestId: string }, void]
+  finishSelection: [SelectionRect | null, void]
   closeWindow: [void, void]
   restoreWindow: [void, void]
 }
@@ -138,4 +177,5 @@ export type Desktop = {
   onSession: (listener: (session: Session | null) => void) => () => void
   onDelta: (listener: (delta: AnswerDelta) => void) => () => void
   onTranscription: (listener: (delta: TranscriptionDelta) => void) => () => void
+  onScreenshot: (listener: (event: ScreenshotEvent) => void) => () => void
 }

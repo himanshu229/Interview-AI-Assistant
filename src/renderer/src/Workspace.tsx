@@ -49,22 +49,17 @@ const TranscriptPanel = memo(function TranscriptPanel({ transcripts, settingsOpe
           onScroll={({ currentTarget }) => {
             followLatest.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 16
           }}>
-          {transcripts.map((transcript) => (
-            <article className={`transcript-entry ${transcript.isFinal ? '' : 'transcript-partial'}`} key={transcript.id}>
-              <div className="transcript-meta">
-                <span>{transcriptSource(transcript.source)}</span>
-                {!transcript.isFinal && <span aria-live="polite">Live</span>}
-                <time dateTime={new Date(transcript.timestamp).toISOString()}>
-                  {new Date(transcript.timestamp).toLocaleTimeString()}
-                </time>
-              </div>
-              <p>{transcript.text || 'Listening…'}</p>
-              <button className="transcript-add" type="button"
+          {/* One continuous paragraph; clicking a finished phrase still adds it to the question. */}
+          <p className="transcript-flow">
+            {transcripts.map((transcript) => (
+              <button type="button" key={transcript.id}
+                className={`transcript-phrase transcript-${transcript.source}${transcript.isFinal ? '' : ' transcript-partial'}`}
+                title={`${transcriptSource(transcript.source)} - add to question`}
                 disabled={answering || !transcript.isFinal} onClick={() => onAdd(transcript.text)}>
-                Add to question
+                {transcript.text || '…'}
               </button>
-            </article>
-          ))}
+            ))}
+          </p>
         </div>
       ) : <p className="help">{emptyMessage}</p>}
     </section>
@@ -78,7 +73,8 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
   const [response, setResponse] = useState('')
   const [transcripts, setTranscripts] = useState<AudioTranscript[]>([])
   const [transcriptGeneration, setTranscriptGeneration] = useState(0)
-  const [answering, setAnswering] = useState(false)
+  const [requestKind, setRequestKind] = useState<'question' | 'screenshot' | null>(null)
+  const answering = requestKind !== null
   const [error, setError] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
   const output = useRef<HTMLDivElement>(null)
@@ -132,11 +128,8 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
     if (!settingsOpen) input.current?.focus()
   }, [settingsOpen])
 
-  const submit = useCallback(async (questionToAsk: string) => {
-    if (pendingRequestId.current || settingsOpen) return
-    if (!questionToAsk.trim()) return setError('Type or dictate a question before submitting.')
-    if (questionToAsk.length > maxQuestionLength) return setError(`Shorten your question to ${maxQuestionLength} characters.`)
-    if (!ready) return setError('Connect to OpenAI and choose a model in Settings.')
+  // Typed questions and screenshots share one answer stream, so only one request runs at a time.
+  const runRequest = useCallback(async (kind: 'question' | 'screenshot', perform: (id: string) => Promise<void>) => {
     setError('')
     const id = crypto.randomUUID()
     requestId.current = id
@@ -144,22 +137,43 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
     followOutput.current = true
     stream.current = ''
     setResponse('')
-    setAnswering(true)
+    setRequestKind(kind)
     try {
-      await window.desktop.ask({ question: questionToAsk, requestId: id })
+      await perform(id)
     } catch (error) {
       if (pendingRequestId.current === id) setError(messageOf(error))
     } finally {
       if (pendingRequestId.current === id) {
         pendingRequestId.current = ''
-        setAnswering(false)
+        setRequestKind(null)
       }
       if (requestId.current === id) {
         requestId.current = ''
         setResponse(stream.current)
       }
     }
-  }, [ready, settingsOpen])
+  }, [])
+
+  const submit = useCallback(async (questionToAsk: string) => {
+    if (pendingRequestId.current || settingsOpen) return
+    if (!questionToAsk.trim()) return setError('Type or dictate a question before submitting.')
+    if (questionToAsk.length > maxQuestionLength) return setError(`Shorten your question to ${maxQuestionLength} characters.`)
+    if (!ready) return setError('Connect to OpenAI and choose a model in Settings.')
+    await runRequest('question', (id) => window.desktop.ask({ question: questionToAsk, requestId: id }))
+  }, [ready, runRequest, settingsOpen])
+
+  // The main process captures on its global shortcut and hands over a one-time token for analysis.
+  useEffect(() => window.desktop.onScreenshot((event) => {
+    if (event.status === 'error') {
+      setError(event.message)
+      return
+    }
+    if (pendingRequestId.current) {
+      setError('Wait for the current answer to finish before analyzing a screenshot.')
+      return
+    }
+    void runRequest('screenshot', (id) => window.desktop.analyzeScreenshot({ token: event.token, requestId: id }))
+  }), [runRequest])
 
   const addTranscript = useCallback((transcript: AudioTranscript) => {
     if (transcript.generation !== transcriptGenerationRef.current) return
@@ -277,10 +291,15 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
             followOutput.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 65
           }}>
           {error && <ErrorNotice message={error} dismiss={() => setError('')} />}
+          {response && requestKind === 'screenshot' && (
+            <div className="response-status" role="status"><Spinner />Analyzing screenshot...</div>
+          )}
           {response ? (
             <Suspense fallback={<Spinner />}><Answer text={response} /></Suspense>
           ) : answering ? (
-            <div className="response-progress" role="status"><Spinner />Thinking...</div>
+            <div className="response-progress" role="status">
+              <Spinner />{requestKind === 'screenshot' ? 'Analyzing screenshot...' : 'Thinking...'}
+            </div>
           ) : (
             <p className="response-placeholder">Assistant response</p>
           )}

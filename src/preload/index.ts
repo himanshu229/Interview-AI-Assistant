@@ -22,17 +22,21 @@ const desktop: Desktop = {
   saveSettings: command('saveSettings'),
   openAIStatus: command('openAIStatus'),
   manageOpenAI: command('manageOpenAI'),
+  checkAccess: command('checkAccess'),
   startSession: command('startSession'),
   endSession: command('endSession'),
   ask: command('ask'),
   microphone: command('microphone'),
   systemAudio: command('systemAudio'),
   transcribe: command('transcribe'),
+  analyzeScreenshot: command('analyzeScreenshot'),
+  finishSelection: command('finishSelection'),
   closeWindow: command('closeWindow'),
   restoreWindow: command('restoreWindow'),
   onSession: (listener) => subscribe('sessionChanged', listener),
   onDelta: (listener) => subscribe('answerDelta', listener),
-  onTranscription: (listener) => subscribe('transcriptionDelta', listener)
+  onTranscription: (listener) => subscribe('transcriptionDelta', listener),
+  onScreenshot: (listener) => subscribe('screenshotEvent', listener)
 }
 
 contextBridge.exposeInMainWorld('desktop', desktop)

@@ -31,3 +31,17 @@ export function formatShortcut(shortcut: string) {
     return part === 'delete' ? 'Delete' : part[0]?.toUpperCase() + part.slice(1)
   }).join('+')
 }
+
+const isMac = /Mac/.test(navigator.userAgent)
+
+// Global shortcuts keep the exact modifier pressed so macOS Ctrl and Cmd combinations stay distinct.
+export function captureGlobalShortcut(event: KeyboardEvent) {
+  // The physical key code keeps `/` stable when Shift turns it into `?` on the keyboard layout.
+  const key = event.code === 'Slash' ? '/' : event.key.toLowerCase()
+  if (key !== '/' && (!/^[a-z]$/.test(key) || !(event.shiftKey || event.altKey))) return ''
+  const modifier = isMac
+    ? event.metaKey && !event.ctrlKey ? 'cmd' : event.ctrlKey && !event.metaKey ? 'ctrl' : ''
+    : event.ctrlKey && !event.metaKey ? 'ctrl' : ''
+  if (!modifier) return ''
+  return [modifier, ...(event.shiftKey ? ['shift'] : []), ...(event.altKey ? ['alt'] : []), key].join('+')
+}

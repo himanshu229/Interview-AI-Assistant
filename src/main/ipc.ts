@@ -1,18 +1,43 @@
-import { desktopCapturer, dialog, ipcMain, systemPreferences } from 'electron'
-import type { BrowserWindow } from 'electron'
+import { desktopCapturer, dialog, globalShortcut, ipcMain, screen, systemPreferences } from 'electron'
+import type { BrowserWindow, NativeImage, WebPreferences } from 'electron'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as wait } from 'node:timers/promises'
 import { z } from 'zod'
-import type { Commands, OpenAIConnection, Preferences, Reply } from '../shared/contract'
-import { answer, fetchModels, transcribe } from './openai'
+import { screenshotActions } from '../shared/contract'
+import type {
+  Commands, OpenAIConnection, Preferences, Reply, ScreenshotAction, ScreenshotEvent, ScreenshotShortcuts
+} from '../shared/contract'
+import { answer, fetchModels, screenshotInput, supportsImageInput, transcribe } from './openai'
+import {
+  captureDisplay, cropSelection, describeShortcut, hideSettleMs, screenPermissionMessage, selectArea, toAccelerators,
+  toImageURL
+} from './screenshot'
 import { SessionManager } from './session'
 import { hasLegacyMacKey, readKey, removeKey, savePreferences, storeKey } from './storage'
-import { apiKeySchema, audioSchema, questionSchema, sessionSetupSchema, settingsSchema, UserError } from './validation'
+import {
+  apiKeySchema, audioSchema, questionSchema, screenshotRequestSchema, sessionSetupSchema, settingsSchema, UserError
+} from './validation'
+
+// Unclaimed captures are dropped quickly so screenshots never linger in memory.
+const screenshotClaimMs = 30_000
+const accessProbeMs = 15_000
+
+export interface CaptureWindows {
+  overlayPreferences: WebPreferences
+  // Shows the main window without taking focus from the app the user is working in.
+  reveal: () => void
+  // Hides assistant windows. `tookFocus` means the selection overlay activated this app.
+  hide: () => { undo: (tookFocus: boolean) => void; reveal: (tookFocus: boolean) => void }
+}
 
 const openAIActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('connect'), key: apiKeySchema }),
   z.strictObject({ action: z.enum(['reconnect', 'delete']) })
 ])
 
-export function attachDesktop(window: BrowserWindow, entry: string, initialPreferences: Preferences) {
+export function attachDesktop(
+  window: BrowserWindow, entry: string, initialPreferences: Preferences, captureWindows: CaptureWindows
+) {
   const contents = window.webContents
   const trusted = () => !contents.isDestroyed() && contents.getURL() === entry
   let preferences = initialPreferences
@@ -21,12 +46,18 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   let openAI: Exclude<OpenAIConnection, { status: 'connected' }> | Connected = { status: 'checking' }
   let micEnabled = false
   let systemAudioEnabled = false
+  let systemAudioProbeUntil = 0
+  let microphoneProbeUntil = 0
   const macOSVersion = process.platform === 'darwin' ? process.getSystemVersion().split('.').map(Number) : []
   const [macOSMajor = 0, macOSMinor = 0] = macOSVersion
   const systemAudioSupported = process.platform === 'win32' ||
     (process.platform === 'darwin' && (macOSMajor > 14 || (macOSMajor === 14 && macOSMinor >= 2)))
   const pending = new Map<string, AbortController>()
   const startupController = new AbortController()
+  let registeredAccelerators: string[] = []
+  let unavailableScreenshotShortcuts: ScreenshotAction[] = []
+  let captureController: AbortController | null = null
+  let capturedScreenshot: { token: string; image: NativeImage; timer: NodeJS.Timeout } | null = null
 
   function connectionStatus(): OpenAIConnection {
     return openAI.status === 'connected'
@@ -87,9 +118,45 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     })
   }
 
+  // The OS remembers each answer, so these prompts appear only the first time.
+  async function requireMicrophoneAccess() {
+    const allowed = process.platform === 'darwin'
+      ? await systemPreferences.askForMediaAccess('microphone')
+      : !['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('microphone'))
+    if (!allowed) {
+      throw new UserError('Microphone access is off. Allow AI Interview Assistant in ' + (process.platform === 'darwin'
+        ? 'System Settings > Privacy & Security > Microphone' : 'Settings > Privacy & security > Microphone') +
+        ', then start again.')
+    }
+  }
+
+  // A session needs both audio sources, so it is refused where system audio cannot be captured.
+  function requireSystemAudioSupport() {
+    if (systemAudioSupported) return
+    throw new UserError(process.platform === 'darwin'
+      ? 'System audio capture needs macOS 14.2 or later. Update macOS, then start again.'
+      : 'System audio capture is not supported on this operating system.')
+  }
+
+  async function requireCaptureAccess() {
+    requireSystemAudioSupport()
+    await requireMicrophoneAccess()
+    if (process.platform !== 'darwin' || systemPreferences.getMediaAccessStatus('screen') === 'granted') return
+    // Listing sources shows the macOS prompt the first time and adds the app to the privacy list.
+    await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).catch(() => [])
+    if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') throw new UserError(screenPermissionMessage)
+  }
+
+  function discardScreenshot() {
+    if (capturedScreenshot) clearTimeout(capturedScreenshot.timer)
+    capturedScreenshot = null
+  }
+
   function stopSessionWork() {
     micEnabled = false
     systemAudioEnabled = false
+    captureController?.abort()
+    discardScreenshot()
     for (const [key, controller] of pending) {
       if (key === 'ask' || key === 'microphone' || key === 'systemAudio' || key.startsWith('transcribe:')) {
         controller.abort()
@@ -110,11 +177,15 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   }
   contents.on('did-start-loading', () => {
     stopSessionWork()
+    const settingsWereOpen = settingsOpen
     settingsOpen = false
     applyWindowOpacity()
+    if (settingsWereOpen) syncScreenshotShortcuts()
   })
   window.on('closed', () => {
     startupController.abort()
+    captureController?.abort()
+    discardScreenshot()
     pending.forEach((controller) => controller.abort())
   })
   window.on('close', (event) => {
@@ -137,33 +208,145 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   }
 
   applyWindowSettings()
+
+  function notifyScreenshot(event: ScreenshotEvent) {
+    if (trusted()) contents.send('screenshotEvent', event)
+  }
+
+  function screenshotModelError() {
+    if (openAI.status !== 'connected' || !openAI.catalog.text.includes(preferences.settings.model)) {
+      return 'Connect to OpenAI and choose a model in Settings.'
+    }
+    if (!supportsImageInput(preferences.settings.model)) {
+      return `${preferences.settings.model} cannot read images. Choose a vision-capable model, such as a GPT-4o, GPT-4.1, or GPT-5 model, in Settings.`
+    }
+    return ''
+  }
+
+  // Captures only in response to a registered shortcut; the image stays in the main process.
+  async function captureScreenshot(action: ScreenshotAction) {
+    if (captureController || !trusted()) return
+    const blocked = !sessions.current() ? 'Start an interview session before analyzing a screenshot.'
+      : settingsOpen ? 'Close Settings before analyzing a screenshot.'
+        : pending.has('ask') ? 'Wait for the current answer to finish before analyzing a screenshot.'
+          : screenshotModelError()
+    if (blocked) {
+      captureWindows.reveal()
+      notifyScreenshot({ status: 'error', message: blocked })
+      return
+    }
+    const controller = new AbortController()
+    captureController = controller
+    discardScreenshot()
+    const windows = captureWindows.hide()
+    let image: NativeImage | null = null
+    const tookFocus = action === 'selectArea'
+    try {
+      if (action === 'fullScreen') {
+        await wait(hideSettleMs, undefined, { signal: controller.signal })
+        image = await captureDisplay(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
+      } else {
+        const selection = await selectArea(entry, captureWindows.overlayPreferences, controller.signal)
+        if (selection) {
+          await wait(hideSettleMs, undefined, { signal: controller.signal })
+          image = cropSelection(await captureDisplay(selection.display), selection.display, selection.rect)
+        }
+      }
+      if (!image || controller.signal.aborted || !sessions.current()) {
+        windows.undo(tookFocus)
+        return
+      }
+      const token = randomUUID()
+      capturedScreenshot = { token, image, timer: setTimeout(discardScreenshot, screenshotClaimMs) }
+      windows.reveal(tookFocus)
+      notifyScreenshot({ status: 'ready', token, action })
+    } catch (error) {
+      if (controller.signal.aborted) {
+        windows.undo(tookFocus)
+        return
+      }
+      if (!(error instanceof UserError)) {
+        console.error('Screenshot capture failed:', error instanceof Error ? error.name : 'unknown')
+      }
+      windows.reveal(tookFocus)
+      notifyScreenshot({
+        status: 'error',
+        message: error instanceof UserError ? error.message : 'The screenshot could not be captured. Please try again.'
+      })
+    } finally {
+      if (captureController === controller) captureController = null
+    }
+  }
+
+  function unregisterScreenshotShortcuts() {
+    for (const accelerator of registeredAccelerators) globalShortcut.unregister(accelerator)
+    registeredAccelerators = []
+  }
+
+  // Replaces only this window's screenshot shortcuts and reports any the OS refused.
+  function registerScreenshotShortcuts(shortcuts: ScreenshotShortcuts) {
+    unregisterScreenshotShortcuts()
+    const unavailable: ScreenshotAction[] = []
+    for (const action of screenshotActions) {
+      let registeredAny = false
+      for (const accelerator of toAccelerators(shortcuts[action])) {
+        let registered = false
+        try {
+          registered = globalShortcut.register(accelerator, () => void captureScreenshot(action))
+        } catch {
+          registered = false
+        }
+        if (registered) registeredAccelerators.push(accelerator)
+        registeredAny ||= registered
+      }
+      if (!registeredAny) unavailable.push(action)
+    }
+    return unavailable
+  }
+
+  unavailableScreenshotShortcuts = registerScreenshotShortcuts(preferences.settings.screenshotShortcuts)
+  if (unavailableScreenshotShortcuts.length) {
+    console.warn('Could not register screenshot shortcuts:', unavailableScreenshotShortcuts.join(', '))
+  }
+  // Settings suspends the global shortcuts so their keys can be recorded instead of triggering captures.
+  function syncScreenshotShortcuts() {
+    if (settingsOpen) unregisterScreenshotShortcuts()
+    else unavailableScreenshotShortcuts = registerScreenshotShortcuts(preferences.settings.screenshotShortcuts)
+  }
+  window.once('closed', unregisterScreenshotShortcuts)
+
+  // Before a session starts, Setup briefly opens the microphone and system audio to prove both work.
+  const probingSystemAudio = () => !sessions.current() && Date.now() < systemAudioProbeUntil
+  const systemAudioAllowed = () => probingSystemAudio() || (systemAudioEnabled && !!sessions.current())
+  const microphoneAllowed = () => micEnabled || (!sessions.current() && Date.now() < microphoneProbeUntil)
+
   contents.session.setPermissionCheckHandler((sender, permission, _origin, details) => {
     if (sender !== contents || !trusted() || !details.isMainFrame) return false
-    if (permission === 'media') return micEnabled && details.mediaType === 'audio'
-    if (permission === 'display-capture') return systemAudioEnabled && !!sessions.current()
+    if (permission === 'media') return microphoneAllowed() && details.mediaType === 'audio'
+    if (permission === 'display-capture') return systemAudioAllowed()
     return permission === 'clipboard-sanitized-write'
   })
   contents.session.setPermissionRequestHandler((sender, permission, callback, details) => {
     const audioOnly = 'mediaTypes' in details && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'
-    const allowed = permission === 'media' ? micEnabled && audioOnly
-      : permission === 'display-capture' ? systemAudioEnabled && !!sessions.current()
+    const allowed = permission === 'media' ? microphoneAllowed() && audioOnly
+      : permission === 'display-capture' ? systemAudioAllowed()
       : permission === 'clipboard-sanitized-write'
     callback(sender === contents && trusted() && details.isMainFrame && allowed)
   })
+  // Main picks the screen source and requests loopback audio, so no picker is shown. Windows needs no
+  // permission; macOS 14.2+ uses a CoreAudio tap gated by the one-time System Audio Recording permission.
   contents.session.setDisplayMediaRequestHandler((request, callback) => {
-    if (request.frame?.url !== entry || !request.userGesture || !trusted() || !request.audioRequested ||
-        !systemAudioEnabled || !sessions.current()) {
+    if (request.frame?.url !== entry || !trusted() || !request.audioRequested || !systemAudioSupported ||
+        !systemAudioAllowed()) {
       callback(null)
       return
     }
-    if (process.platform !== 'win32') {
-      callback(null)
-      return
-    }
+    const probe = probingSystemAudio()
+    if (probe) systemAudioProbeUntil = 0
     desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
       .then((sources) => {
         const source = sources[0]
-        if (!source || !systemAudioEnabled || !sessions.current()) {
+        if (!source || (!probe && (!systemAudioEnabled || !sessions.current()))) {
           callback(null)
           return
         }
@@ -173,11 +356,11 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
         console.warn('System audio source discovery failed:', error instanceof Error ? error.name : 'unknown')
         callback(null)
       })
-  }, { useSystemPicker: process.platform === 'darwin' })
+  })
 
   handle('snapshot', z.void(), () => ({
     ...preferences, openAI: connectionStatus(), session: sessions.current(),
-    systemAudioSupported
+    systemAudioSupported, unavailableScreenshotShortcuts
   }))
   handle('openAIStatus', z.void(), async () => {
     await startup
@@ -187,6 +370,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   handle('setSettingsOpen', z.boolean(), (open) => {
     settingsOpen = open
     applyWindowOpacity()
+    syncScreenshotShortcuts()
   })
   handle('saveSettings', settingsSchema, (settings) => {
     if (settings.model && settings.model !== preferences.settings.model &&
@@ -203,11 +387,25 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
         if (key.startsWith('transcribe:')) controller.abort()
       }
     }
+    const previousShortcuts = preferences.settings.screenshotShortcuts
+    const changedActions = screenshotActions.filter((action) => settings.screenshotShortcuts[action] !== previousShortcuts[action])
+    if (changedActions.length) {
+      const unavailable = registerScreenshotShortcuts(settings.screenshotShortcuts)
+      const refused = changedActions.filter((action) => unavailable.includes(action))
+      if (refused.length) {
+        unavailableScreenshotShortcuts = registerScreenshotShortcuts(previousShortcuts)
+        if (settingsOpen) unregisterScreenshotShortcuts()
+        throw new UserError(`${refused.map((action) => describeShortcut(settings.screenshotShortcuts[action])).join(' and ')} ` +
+          'is unavailable. It may be used by the system or another app.')
+      }
+      unavailableScreenshotShortcuts = unavailable
+      if (settingsOpen) unregisterScreenshotShortcuts()
+    }
     const next = { ...preferences, settings }
     savePreferences(next)
     preferences = next
     applyWindowSettings()
-    return settings
+    return { settings, unavailableScreenshotShortcuts }
   })
   handle('manageOpenAI', openAIActionSchema, async (input, signal) => {
     await startup
@@ -233,8 +431,17 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     }
     return connectionStatus()
   })
-  handle('startSession', sessionSetupSchema, ({ config, style, natural }) => {
+  // Setup calls this before starting: it asks for OS access (prompts only the first time) and
+  // briefly allows one microphone and one system-audio probe so a session never starts without both.
+  handle('checkAccess', z.void(), async () => {
     if (sessions.current()) throw new UserError('End the current session first.')
+    await requireCaptureAccess()
+    microphoneProbeUntil = systemAudioProbeUntil = Date.now() + accessProbeMs
+  })
+  handle('startSession', sessionSetupSchema, async ({ config, style, natural }) => {
+    if (sessions.current()) throw new UserError('End the current session first.')
+    await requireCaptureAccess()
+    microphoneProbeUntil = systemAudioProbeUntil = 0
     const next = { ...preferences, config, settings: { ...preferences.settings, style, natural } }
     savePreferences(next)
     preferences = next
@@ -252,6 +459,20 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
       if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
     })
   })
+  handle('analyzeScreenshot', screenshotRequestSchema, ({ token, requestId }, signal) => {
+    const session = sessions.active()
+    const screenshot = capturedScreenshot
+    if (!screenshot || screenshot.token !== token) throw new UserError('This screenshot is no longer available. Capture it again.')
+    discardScreenshot()
+    const modelError = screenshotModelError()
+    if (modelError) throw new UserError(modelError)
+    const { key } = requireConnection()
+    return answer(key, screenshotInput(toImageURL(screenshot.image)), session.config, {
+      ...preferences.settings, style: session.style, natural: session.natural
+    }, signal, (text) => {
+      if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
+    }, true)
+  }, () => 'ask')
   handle('microphone', z.boolean(), async (enabled, signal) => {
     if (!enabled) {
       pending.get('transcribe:microphone')?.abort()
@@ -265,16 +486,7 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     if (!speechModel || !connected.catalog.speechModels.includes(speechModel)) {
       throw new UserError('No transcription model is available. Choose one in Settings.')
     }
-    const { response } = await dialog.showMessageBox(window, {
-      type: 'question', message: 'Enable microphone dictation?',
-      detail: "Microphone audio is transcribed with OpenAI while enabled. Only record with everyone's permission.",
-      buttons: ['Cancel', 'Enable microphone'], cancelId: 0, defaultId: 0, signal
-    })
-    if (response !== 1 || signal.aborted) return false
-    const allowed = process.platform === 'darwin'
-      ? await systemPreferences.askForMediaAccess('microphone')
-      : !['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('microphone'))
-    if (!allowed) throw new UserError('Microphone access denied. Enable it in your OS privacy settings.')
+    await requireMicrophoneAccess()
     if (signal.aborted) return false
     sessions.active()
     micEnabled = true

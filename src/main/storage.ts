@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { defaultShortcuts, defaultWindowOpacity } from '../shared/contract'
+import { defaultScreenshotShortcuts, defaultShortcuts, defaultWindowOpacity } from '../shared/contract'
 import type { Preferences } from '../shared/contract'
 import { apiKeySchema, preferencesSchema, shortcutVersion, UserError } from './validation'
 
@@ -30,7 +30,7 @@ export function loadPreferences(): Preferences {
       settings: {
         model: '', speechModel: '', style: 'Script + bullets', protectWindow: false,
         windowOpacity: defaultWindowOpacity, natural: true, microphoneDevice: '', systemAudioSource: 'default',
-        shortcuts: { ...defaultShortcuts }
+        shortcuts: { ...defaultShortcuts }, screenshotShortcuts: { ...defaultScreenshotShortcuts }
       }
     }
   }

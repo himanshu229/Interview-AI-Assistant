@@ -28,6 +28,13 @@ function restore() {
   }
 }
 
+function revealInactive() {
+  if (!mainWindow) return
+  restoreWindow?.hide()
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  if (!mainWindow.isVisible()) mainWindow.showInactive()
+}
+
 function rendererEntry() {
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
     const dev = new URL(process.env.ELECTRON_RENDERER_URL)
@@ -71,27 +78,65 @@ async function launch() {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
-  attachDesktop(window, entry, preferences)
-  // Keep arrow shortcuts scoped to the assistant so they do not capture keys in other apps.
-  window.webContents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || input.isComposing || input.alt || input.shift || input.control === input.meta) return
-    let horizontal = 0
-    let vertical = 0
-    switch (input.key) {
-      case 'ArrowLeft': horizontal = -1; break
-      case 'ArrowRight': horizontal = 1; break
-      case 'ArrowUp': vertical = -1; break
-      case 'ArrowDown': vertical = 1; break
-      default: return
+  attachDesktop(window, entry, preferences, {
+    overlayPreferences: webPreferences,
+    reveal: revealInactive,
+    hide() {
+      const mainShown = window.isVisible() && !window.isMinimized()
+      const markerShown = restoreWindow?.isVisible() ?? false
+      const focused = window.isFocused()
+      if (mainShown) window.hide()
+      if (markerShown) restoreWindow?.hide()
+      // The selection overlay activates the app on macOS; hand focus back to the previous app.
+      const settleFocus = (tookFocus: boolean) => {
+        if (window.isDestroyed()) return false
+        if (isMac && tookFocus && !focused) app.hide()
+        return true
+      }
+      return {
+        undo(tookFocus) {
+          if (!settleFocus(tookFocus)) return
+          if (mainShown) window.showInactive()
+          if (markerShown) restoreWindow?.showInactive()
+          if (focused) window.focus()
+        },
+        reveal(tookFocus) {
+          if (!settleFocus(tookFocus)) return
+          revealInactive()
+          if (focused) window.focus()
+        }
+      }
     }
-    event.preventDefault()
-    if (input.isAutoRepeat) return
+  })
+  // Ctrl/Cmd+Arrow is registered system-wide below, so the window can be moved while another app is focused.
+  function moveWindow(horizontal: number, vertical: number) {
+    if (window.isDestroyed() || !window.isVisible() || window.isMinimized()) return
     const bounds = window.getBounds()
     const { x, y, width, height } = screen.getDisplayMatching(bounds).workArea
     window.setPosition(
       x + snapOffset(bounds.x - x, width - bounds.width, horizontal),
       y + snapOffset(bounds.y - y, height - bounds.height, vertical)
     )
+  }
+  const arrowSteps: Record<string, [number, number]> = {
+    Left: [-1, 0], Right: [1, 0], Up: [0, -1], Down: [0, 1]
+  }
+  const moveModifiers = isMac ? ['Command', 'Control'] : ['Control']
+  const failedMoveShortcuts = new Set(moveModifiers.filter((modifier) =>
+    !Object.entries(arrowSteps).map(([arrow, [horizontal, vertical]]) =>
+      globalShortcut.register(`${modifier}+${arrow}`, () => moveWindow(horizontal, vertical))
+    ).every(Boolean)))
+  if (failedMoveShortcuts.size) {
+    console.warn('Could not register global move shortcuts:', [...failedMoveShortcuts].join(', '))
+  }
+  // Fallback for modifiers the OS refused: still move while the assistant itself is focused.
+  window.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.isComposing || input.alt || input.shift || input.control === input.meta) return
+    const step = arrowSteps[input.key.replace('Arrow', '')]
+    const modifier = input.meta ? 'Command' : 'Control'
+    if (!input.key.startsWith('Arrow') || !step || !failedMoveShortcuts.has(modifier)) return
+    event.preventDefault()
+    if (!input.isAutoRepeat) moveWindow(...step)
   })
 
   Menu.setApplicationMenu(isMac ? Menu.buildFromTemplate([
