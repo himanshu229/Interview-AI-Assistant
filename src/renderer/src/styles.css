@@ -297,7 +297,7 @@
   .selection-overlay {
     position: fixed;
     inset: 0;
-    cursor: crosshair;
+    cursor: default;
     user-select: none;
     background: #07080d59;
   }

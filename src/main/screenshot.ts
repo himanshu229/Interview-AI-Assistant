@@ -182,7 +182,7 @@ export function selectArea(
       overlay.loadURL(overlayURL).then(() => {
         if (settled || overlay.isDestroyed()) return
         overlay.show()
-        // The overlay under the pointer takes focus so the crosshair cursor and Escape work immediately.
+        // The overlay under the pointer takes focus so dragging and Escape work immediately.
         if (display.id === cursorDisplay.id) overlay.focus()
       }, (error: unknown) => {
         console.error('Selection overlay failed to load:', error instanceof Error ? error.name : 'unknown')
