@@ -11,7 +11,7 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
 - Capture microphone and supported system audio independently. Review source-labeled, timestamped transcripts and add selected text to the question before submitting.
 - Configure the microphone device and transcription model in Settings. Connect to OpenAI, load available models on launch, and adjust screen opacity.
-- Use a fixed 620 × 580 window. The header shows Microphone, System Audio, the `MM:SS` end-session button, Settings and Close.
+- Use a fixed 520 × 480 window. The header shows Microphone, System Audio, the `MM:SS` end-session button, Settings and Close.
 - Hide or restore the window with Ctrl/Cmd+Shift+H or click the floating restore icon. Adjust window opacity and OS capture protection separately.
 
 ## Install and run from source

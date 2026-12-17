@@ -8,6 +8,14 @@ import { UserError } from './validation'
 let mainWindow: BrowserWindow | null = null
 let restoreWindow: BrowserWindow | null = null
 
+// Snap to the nearest point on a three-position axis, then move one step and clamp to its edges.
+function snapOffset(offset: number, availableSpace: number, step: number) {
+  if (availableSpace <= 0) return 0
+  const nearest = Math.max(0, Math.min(2, Math.round(2 * offset / availableSpace)))
+  const next = Math.max(0, Math.min(2, nearest + step))
+  return Math.round(availableSpace * next / 2)
+}
+
 function restore() {
   if (!mainWindow) return
   restoreWindow?.hide()
@@ -34,8 +42,8 @@ function rendererEntry() {
 async function launch() {
   const entry = rendererEntry()
   const preferences = loadPreferences()
-  const width = 620
-  const height = 580
+  const width = 520
+  const height = 480
   const icon = nativeImage.createFromPath(app.isPackaged
     ? join(process.resourcesPath, 'icon.png')
     : join(app.getAppPath(), 'build/icon.png'))
@@ -64,6 +72,27 @@ async function launch() {
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   attachDesktop(window, entry, preferences)
+  // Keep arrow shortcuts scoped to the assistant so they do not capture keys in other apps.
+  window.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.isComposing || input.alt || input.shift || input.control === input.meta) return
+    let horizontal = 0
+    let vertical = 0
+    switch (input.key) {
+      case 'ArrowLeft': horizontal = -1; break
+      case 'ArrowRight': horizontal = 1; break
+      case 'ArrowUp': vertical = -1; break
+      case 'ArrowDown': vertical = 1; break
+      default: return
+    }
+    event.preventDefault()
+    if (input.isAutoRepeat) return
+    const bounds = window.getBounds()
+    const { x, y, width, height } = screen.getDisplayMatching(bounds).workArea
+    window.setPosition(
+      x + snapOffset(bounds.x - x, width - bounds.width, horizontal),
+      y + snapOffset(bounds.y - y, height - bounds.height, vertical)
+    )
+  })
 
   Menu.setApplicationMenu(isMac ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }

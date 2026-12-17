@@ -17,7 +17,7 @@ Electron main (windows, desktop shortcut, IPC validation, session state)
 
 [Main entry](./src/main/index.ts) owns a single desktop instance. It loads built HTML from disk in production. Development alone can use a loopback Vite URL. The browser window has sandboxing, context isolation and web security enabled, with Node integration disabled. Navigation, new windows and webviews are blocked. The production content security policy disallows renderer network connections. The development configuration permits local hot reload.
 
-The main process creates a fixed-size 620 × 580 window in logical pixels and disables resizing, maximization and fullscreen. Older saved width and height fields are ignored.
+The main process creates a fixed-size 520 × 480 window in logical pixels and disables resizing, maximization and fullscreen. Older saved width and height fields are ignored.
 
 The main window is omitted from the macOS Dock and Windows taskbar. Ctrl/Cmd+Shift+H swaps it with a small, draggable restore window on the current display. That window's only authorized command restores the main window; it does not have access to session data or media permissions.
 

@@ -32,7 +32,9 @@ npm start
 
 Only one instance runs at a time. The app does not add a running icon to the macOS Dock, Windows taskbar, or system tray. Press **Ctrl+Shift+H** (**Cmd+Shift+H** also works on macOS) to hide the window and leave a draggable restore icon near the lower-right corner of the current display. Click the icon or press the shortcut again to restore the window. If the OS reserves the shortcut, click the icon to restore. Closing the main window exits the app.
 
-The desktop window is fixed at 620 × 580 logical pixels. The compact title bar is the same height in Setup, Session, and Settings. During a session, the logo remains visible without the app name. The gear opens **Settings** and becomes a Back arrow while Settings is open. Use **×** to close. The title bar has no minimize or maximize buttons.
+The desktop window is fixed at 520 × 480 logical pixels. The compact title bar is the same height in Setup, Session, and Settings. During a session, the logo remains visible without the app name. The gear opens **Settings** and becomes a Back arrow while Settings is open. Use **×** to close. The title bar has no minimize or maximize buttons.
+
+With the assistant focused, press **Ctrl+Arrow keys** or **Cmd+Arrow keys** to move one step on a 3 × 3 grid on the current display. For example, from the center, press Up then Right to reach the top-right position. Use Cmd on macOS if the system reserves Ctrl+Arrow for Spaces.
 In **Settings**, **Screen opacity** applies to Setup and Session (40% to 100%; default 90%). Settings itself always opens at 100% opacity. **Invisible** defaults to Off and cannot guarantee exclusion from screen sharing when enabled. Existing saved choices are preserved. Preferences save automatically.
 
 ## Configure OpenAI

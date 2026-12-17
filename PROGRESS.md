@@ -11,7 +11,7 @@
 - Simplified the response panel and question controls while preserving the existing OpenAI answer request flow.
 - Added configurable workspace shortcuts. The focus default is Ctrl/Cmd+C when no text is selected; clearing a response does not cancel generation.
 - Simplified setup to one column with Start Session below the interview form. OpenAI configuration is available only in Settings.
-- Locked the window to 620 × 580 and retained the premium dark-purple visual style.
+- Set the fixed window size to 520 × 480 and retained the dark-purple visual style.
 - Replaced the native key dialog and manual connection test with inline key entry, validation before saving, and automatic reconnection on launch. macOS now stores the key using Secure Enclave without accessing the old Keychain credential.
 - Added Short/Balanced/Detailed answer lengths, job-description context, default STAR formatting for scenarios, and adjustable window opacity.
 - Grouped response style, length and natural-language choices in Setup. Simplified Settings to three ordered sections and retired the local token budget and temperature slider.

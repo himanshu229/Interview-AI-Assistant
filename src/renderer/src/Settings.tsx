@@ -200,6 +200,7 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
             )
           })}
           <div className="shortcut-row">Hide or show app <kbd>Ctrl/Cmd+Shift+H</kbd></div>
+          <div className="shortcut-row">Move window <kbd>Ctrl/Cmd+Arrow keys</kbd></div>
         </section>
         <section className="panel settings-panel">
           <Heading icon={KeyRound}>OpenAI connection</Heading>
