@@ -246,7 +246,9 @@ export function attachDesktop(
         await wait(hideSettleMs, undefined, { signal: controller.signal })
         image = await captureDisplay(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
       } else {
-        const selection = await selectArea(entry, captureWindows.overlayPreferences, controller.signal)
+        const selection = await selectArea(
+          entry, captureWindows.overlayPreferences, controller.signal, preferences.settings.protectWindow
+        )
         if (selection) {
           await wait(hideSettleMs, undefined, { signal: controller.signal })
           image = cropSelection(await captureDisplay(selection.display), selection.display, selection.rect)

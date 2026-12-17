@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Trash2 } from 'lucide-react'
 import { maxQuestionLength, shortcutActions } from '../../shared/contract'
@@ -49,21 +49,15 @@ const TranscriptPanel = memo(function TranscriptPanel({ transcripts, settingsOpe
   onAdd: (text: string) => void
 }) {
   const list = useRef<HTMLDivElement>(null)
-  const followLatest = useRef(true)
-
-  // The transcript is one line: keep the newest words in view and let older ones slide off the left.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const panel = list.current
-    if (!settingsOpen && panel && followLatest.current) panel.scrollLeft = panel.scrollWidth
+    if (!settingsOpen && panel) panel.scrollLeft = panel.scrollWidth
   }, [transcripts, settingsOpen])
 
   return (
     <section className="panel transcript-panel" aria-label="Interview transcript">
       {transcripts.length ? (
-        <div className="transcript-list" ref={list} tabIndex={0} aria-label="Transcript entries"
-          onScroll={({ currentTarget }) => {
-            followLatest.current = currentTarget.scrollWidth - currentTarget.scrollLeft - currentTarget.clientWidth < 16
-          }}>
+        <div className="transcript-list" ref={list} tabIndex={0} aria-label="Transcript entries">
           {/* One continuous line; clicking a finished phrase still adds it to the question. */}
           <p className="transcript-flow">
             {transcripts.map((transcript) => (

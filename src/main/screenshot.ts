@@ -101,7 +101,7 @@ export interface AreaSelection {
 
 // Shows one overlay per display and resolves with the dragged area, or null when cancelled.
 export function selectArea(
-  entry: string, webPreferences: WebPreferences, signal: AbortSignal
+  entry: string, webPreferences: WebPreferences, signal: AbortSignal, protectContent: boolean
 ): Promise<AreaSelection | null> {
   const url = new URL(entry)
   url.searchParams.set('view', 'selection')
@@ -165,6 +165,8 @@ export function selectArea(
         skipTaskbar: true, enableLargerThanScreen: true, acceptFirstMouse: true,
         title: 'Select screenshot area', webPreferences
       })
+      // Follows the Invisible setting, like the main window; the overlay is closed before the capture is taken.
+      overlay.setContentProtection(protectContent)
       overlay.setAlwaysOnTop(true, 'screen-saver')
       if (isMac) overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
       overlay.setBounds(display.bounds)
