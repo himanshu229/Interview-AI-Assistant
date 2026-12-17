@@ -12,8 +12,12 @@ function restore() {
   if (!mainWindow) return
   restoreWindow?.hide()
   if (mainWindow.isMinimized()) mainWindow.restore()
-  mainWindow.show()
-  mainWindow.focus()
+  if (process.platform === 'darwin') {
+    mainWindow.showInactive()
+  } else {
+    mainWindow.show()
+    mainWindow.focus()
+  }
 }
 
 function rendererEntry() {
@@ -50,6 +54,11 @@ async function launch() {
     title: 'AI Interview Assistant', autoHideMenuBar: true,
     webPreferences
   })
+  if (isMac) {
+    window.setAlwaysOnTop(true, 'floating')
+    // The app already uses macOS accessory activation; Spaces should not change that policy.
+    window.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true })
+  }
   mainWindow = window
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => event.preventDefault())
@@ -82,7 +91,10 @@ async function launch() {
     return { ok: true, value: undefined }
   })
 
-  window.once('ready-to-show', () => window.show())
+  window.once('ready-to-show', () => {
+    if (isMac) window.showInactive()
+    else window.show()
+  })
   window.once('closed', () => {
     mainWindow = null
     restoreWindow = null
@@ -135,7 +147,9 @@ if (!app.requestSingleInstanceLock()) {
   app.setAppUserModelId('com.aiinterview.assistant')
   app.on('second-instance', restore)
   app.on('activate', () => {
-    if (!restoreWindow?.isVisible()) restore()
+    if (restoreWindow?.isVisible()) return
+    if (process.platform === 'darwin' && (!mainWindow || mainWindow.isVisible() || mainWindow.isMinimized())) return
+    restore()
   })
   app.on('will-quit', () => globalShortcut.unregisterAll())
   app.on('window-all-closed', () => app.quit())

@@ -7,6 +7,7 @@
 - Added independent microphone and system-audio capture controls with source-labeled, timestamped OpenAI transcripts.
 - Added persisted audio-device and transcription-model settings, plus explicit transcript review before adding text to a question.
 - Moved the microphone and system-audio icons into the header before the end-session button, which displays elapsed `MM:SS` from `00:00`.
+- Made the macOS window float above normal applications across desktop Spaces without activating it on launch or adding new settings.
 - Simplified the response panel and question controls while preserving the existing OpenAI answer request flow.
 - Added configurable workspace shortcuts. The focus default is Ctrl/Cmd+C when no text is selected; clearing a response does not cancel generation.
 - Simplified setup to one column with Start Session below the interview form. OpenAI configuration is available only in Settings.
@@ -17,6 +18,8 @@
 - Configured Electron Builder for macOS and Windows. Added the setup, architecture and implementation guides.
 
 ## Local verification
+
+An isolated macOS launch of the rebuilt app confirmed the floating and all-Spaces flags, the unchanged 620 × 580 size, and an unfocused startup. App activation left the window's bounds and manually minimized state unchanged. Closing exited normally.
 
 The build host was Apple Silicon macOS with Node 24.24.0 and Electron 45.8.1. Strict TypeScript checking and production bundling completed. The development command launched Electron and served its local renderer. The built desktop UI loaded from disk without Vite.
 

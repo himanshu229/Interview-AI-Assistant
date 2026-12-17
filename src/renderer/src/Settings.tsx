@@ -200,7 +200,6 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
             )
           })}
           <div className="shortcut-row">Hide or show app <kbd>Ctrl/Cmd+Shift+H</kbd></div>
-          <p className="help">Hide/show is a system shortcut when available. Other shortcuts apply only while this app is focused. Ctrl/Cmd+C copies selected text. Enter submits typed questions; Shift+Enter adds a line.</p>
         </section>
         <section className="panel settings-panel">
           <Heading icon={KeyRound}>OpenAI connection</Heading>
