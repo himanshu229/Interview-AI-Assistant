@@ -1,0 +1,57 @@
+# AI Interview Assistant
+
+A standalone Electron desktop app for interview practice and interviews where assistance is permitted. Prepare the context, start a session, and submit typed or dictated questions to OpenAI. There is no separate backend or hosted UI.
+
+The desktop app runs locally. **Answers, model discovery and transcription require an internet connection and your own OpenAI API key.** API usage may incur charges.
+
+## Phase 1 features
+
+- Save the company, position, instructions, one or more response formats and natural-language preference on this device.
+- Start a session with no time limit. Pause, resume or end it yourself.
+- Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
+- Dictate with a selected microphone, monitor input level, edit the transcript, then submit it yourself.
+- Read an answer aloud with a local system voice, playback volume and an output selector where available.
+- Connect to OpenAI from Settings, load available models on launch, adjust AI preferences and configure in-app shortcuts.
+- Use a fixed 620 × 580 window with a Settings gear and Close in the title bar.
+- Minimize and restore normally, use the system tray/menu bar and opt into OS window capture protection.
+
+## Install and run from source
+
+Use Node.js **24** and npm. From this folder:
+
+```sh
+nvm use 24
+npm ci
+npm run dev
+```
+
+If you do not use nvm, select Node 24 with your usual version manager instead. Development starts Electron and its local Vite tooling together. To run the production bundles without Vite:
+
+```sh
+npm run build
+npm start
+```
+
+In **Settings**, paste your key into the password field and select **Connect**. The app verifies the key before saving it and reconnects automatically on launch. After connecting, choose a model and click **Save changes**. Use **Delete key** to remove or rotate the key. macOS uses Secure Enclave on supported Macs, not Keychain; Windows uses DPAPI. You can start a session without a key.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Launch the desktop app with local development tooling |
+| `npm run typecheck` | Check the TypeScript project without emitting files |
+| `npm run build` | Type-check and compile main, preload and renderer into `out/` |
+| `npm start` | Launch the previously built app |
+| `npm run pack` | Package an unpacked application for the build host |
+| `npm run dist:mac` | Build a macOS DMG for the host architecture on macOS |
+| `npm run dist:win` | Build a Windows x64 NSIS installer |
+
+Installers go into `release/`. Installed applications include Electron's runtime; end users do not install Node.js or start a server.
+
+## Stack and privacy
+
+Electron, Electron Builder, electron-vite, React, TypeScript, Tailwind CSS, Lucide React, Zustand, Zod, the OpenAI SDK, React Markdown and Highlight.js. Inter is bundled locally.
+
+Only record with consent. The app does not capture system audio, hide its process or circumvent monitoring. Capture protection is not a guarantee; minimize the app or share a specific window instead. Do not put secrets into interview fields.
+
+[Setup and packaging](./SETUP.md) · [Architecture](./ARCHITECTURE.md) · [Implementation and file map](./IMPLEMENTATION.md) · [Progress and limitations](./PROGRESS.md)

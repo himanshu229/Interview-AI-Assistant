@@ -1,0 +1,9 @@
+node_modules/
+out/
+release/
+/build/key-vault
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+*.log

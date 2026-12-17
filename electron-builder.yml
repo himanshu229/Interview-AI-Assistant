@@ -1,0 +1,29 @@
+appId: com.aiinterview.assistant
+productName: AI Interview Assistant
+directories:
+  output: release
+files:
+  - out/**/*
+asar: true
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+mac:
+  target: dmg
+  extraResources:
+    - from: build/key-vault
+      to: key-vault
+  category: public.app-category.productivity
+  icon: build/icon.png
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: Record a question only when you enable the microphone and start dictation.
+win:
+  icon: build/icon.png
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
