@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, Settings as SettingsIcon, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { connectDesktop, useApp } from './store'
 import { ErrorNotice, IconButton, Spinner } from './ui'
 import { Setup } from './Setup'
@@ -9,17 +10,45 @@ import logo from '../../../build/icon.svg'
 import type { Session } from '../../shared/contract'
 import './styles.css'
 
-function TitleBar({ session }: { session: Session | null }) {
+function formatElapsed(milliseconds: number) {
+  const seconds = Math.floor(Math.max(0, milliseconds) / 1000)
+  const minutes = Math.floor(seconds / 60)
+  const remainder = seconds % 60
+  return [minutes, remainder].map((part) => String(part).padStart(2, '0')).join(':')
+}
+
+function SessionTimer({ startedAt, onEnd }: { startedAt: number; onEnd: () => void }) {
+  const [now, setNow] = useState(startedAt)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const elapsed = formatElapsed(now - startedAt)
+  return (
+    <button type="button" className="danger end-session-button" title="End session"
+      aria-label={`End session, elapsed time ${elapsed}`} onClick={onEnd}>
+      {elapsed}
+    </button>
+  )
+}
+
+function TitleBar({ session, onEnd, audioSlot }: {
+  session: Session | null
+  onEnd: () => void
+  audioSlot: (element: HTMLDivElement | null) => void
+}) {
   const { showSettings, settingsOpen, settingsSaving, openAIBusy, report } = useApp()
+
   return (
     <header className="title-bar">
       <div className="brand"><img src={logo} alt="" width="29" height="29" />AI Interview Assistant</div>
-      {session && (
-        <div className="title-context truncate">
-          <strong>{session.config.company}</strong><span>/</span>{session.config.position}
-        </div>
-      )}
       <div className="ml-auto flex items-center gap-3">
+        {session && (
+          <>
+            <div ref={audioSlot} />
+            <SessionTimer key={session.id} startedAt={session.startedAt} onEnd={onEnd} />
+          </>
+        )}
         {settingsOpen ? (
           <IconButton title="Back from Settings" disabled={settingsSaving || openAIBusy} onClick={() => showSettings(false)}>
             <ArrowLeft size={17} />
@@ -40,20 +69,50 @@ function TitleBar({ session }: { session: Session | null }) {
 
 function App() {
   const { snapshot, settingsOpen, error, report } = useApp()
+  const endDialog = useRef<HTMLDialogElement>(null)
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [audioSlot, setAudioSlot] = useState<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const dialog = endDialog.current
+    if (!dialog) return
+    if (confirmEnd && !dialog.open) dialog.showModal()
+    else if (!confirmEnd && dialog.open) dialog.close()
+  }, [confirmEnd])
+
   if (!snapshot) {
     return <div className="grid h-full place-items-center">{error ? <ErrorNotice message={error} /> : <Spinner />}</div>
   }
   const { session } = snapshot
+  async function endSession() {
+    setConfirmEnd(false)
+    try {
+      await window.desktop.endSession()
+      if (settingsOpen) await useApp.getState().showSettings(false)
+    } catch (error) {
+      report(error)
+    }
+  }
+
   return (
     <>
-      <TitleBar session={session} />
+      <TitleBar session={session} onEnd={() => setConfirmEnd(true)} audioSlot={setAudioSlot} />
       {error && <div className="app-error"><ErrorNotice message={error} dismiss={() => report(null)} /></div>}
       <div className="screen" hidden={settingsOpen}>
         {session
-          ? <Workspace key={session.id} snapshot={snapshot} />
+          ? <Workspace key={session.id} snapshot={snapshot} audioSlot={audioSlot} />
           : <Setup savedConfig={snapshot.config} defaults={snapshot.settings} />}
       </div>
       {settingsOpen && <div className="screen"><Settings snapshot={snapshot} /></div>}
+      <dialog ref={endDialog} className="panel end-dialog" aria-labelledby="end-heading"
+          onCancel={() => setConfirmEnd(false)}>
+          <h2 id="end-heading">End this session?</h2>
+          <p>Questions and answers will be cleared. Your session preferences will be kept.</p>
+          <div className="flex justify-end gap-3">
+            <button type="button" className="secondary" onClick={() => setConfirmEnd(false)}>Cancel</button>
+            <button type="button" className="danger" onClick={() => void endSession()}>End session</button>
+          </div>
+      </dialog>
     </>
   )
 }

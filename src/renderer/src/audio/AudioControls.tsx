@@ -1,70 +1,176 @@
-import { useEffect, useRef, useState } from 'react'
-import { Mic, MicOff, Volume2, VolumeX } from 'lucide-react'
-import { messageOf, useApp } from '../store'
-import { Spinner } from '../ui'
-import { Microphone } from './Microphone'
-import { Speaker } from './Speaker'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AudioLines, AudioLinesOff, Mic, MicOff } from 'lucide-react'
+import type { AudioSource, AudioTranscript } from '../../../shared/contract'
+import { messageOf } from '../store'
+import { AudioCapture } from './AudioCapture'
 
-export interface AudioHandlers {
-  onBusy: (busy: boolean) => void
+interface AudioControlsProps {
+  active: boolean
+  microphoneDevice: string
+  systemAudioSupported: boolean
+  onTranscript: (transcript: AudioTranscript) => void
   onError: (message: string) => void
 }
 
-interface AudioProps extends AudioHandlers {
-  active: boolean
-  answer: string
-  answering: boolean
-  onTranscript: (text: string) => void
+function systemAudioError(error: unknown) {
+  if (error instanceof DOMException) {
+    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+      return 'System-audio capture was cancelled or permission was denied. Allow access in the OS privacy picker and try again.'
+    }
+    if (error.name === 'NotFoundError') return 'No supported system-audio source is available.'
+    if (error.name === 'NotReadableError') return 'System audio is unavailable. Check OS permissions and try again.'
+  }
+  return messageOf(error)
 }
 
-export function AudioControls({ active, answer, answering, onBusy, onError, onTranscript }: AudioProps) {
-  const [mode, setMode] = useState<'mic' | 'speaker' | null>(null)
-  const [requesting, setRequesting] = useState(false)
-  const available = useRef(active)
-  const report = useApp((state) => state.report)
+export function AudioControls({
+  active, microphoneDevice, systemAudioSupported, onTranscript, onError
+}: AudioControlsProps) {
+  const [microphoneEnabled, setMicrophoneEnabled] = useState(false)
+  const [systemAudioStream, setSystemAudioStream] = useState<MediaStream | null>(null)
+  const [microphoneRequesting, setMicrophoneRequesting] = useState(false)
+  const [systemAudioRequesting, setSystemAudioRequesting] = useState(false)
+  const activeRef = useRef(active)
+  const mounted = useRef(true)
+  const microphoneRequestingRef = useRef(false)
+  const systemAudioStreamRef = useRef<MediaStream | null>(null)
+  activeRef.current = active
+  const systemEnabled = systemAudioStream !== null
 
-  useEffect(() => {
-    available.current = active
-    if (!active) setMode(null)
-    return () => { available.current = false }
-  }, [active])
+  const captureError = useCallback((source: AudioSource, message: string) => {
+    if (source === 'microphone') {
+      setMicrophoneEnabled(false)
+      void window.desktop.microphone(false).catch((error) => onError(messageOf(error)))
+    } else {
+      systemAudioStreamRef.current?.getTracks().forEach((track) => track.stop())
+      systemAudioStreamRef.current = null
+      setSystemAudioStream(null)
+      void window.desktop.systemAudio(false).catch((error) => onError(messageOf(error)))
+    }
+    onError(message)
+  }, [onError])
 
-  async function toggleMic() {
-    setMode(null)
-    if (mode === 'mic') return
-    setRequesting(true)
+  const enableMicrophone = useCallback(async () => {
+    if (!activeRef.current || microphoneRequestingRef.current) return
+    microphoneRequestingRef.current = true
+    setMicrophoneRequesting(true)
     onError('')
     try {
-      if (await window.desktop.microphone(true)) {
-        if (available.current) setMode('mic')
-        else await window.desktop.microphone(false)
-      }
+      const enabled = await window.desktop.microphone(true)
+      if (enabled && activeRef.current) setMicrophoneEnabled(true)
+      else if (enabled && mounted.current) await window.desktop.microphone(false)
     } catch (error) {
-      if (available.current) onError(messageOf(error))
-      else report(error)
+      if (activeRef.current) onError(messageOf(error))
     } finally {
-      setRequesting(false)
+      microphoneRequestingRef.current = false
+      setMicrophoneRequesting(false)
+    }
+  }, [onError])
+
+  async function toggleMicrophone() {
+    if (microphoneEnabled) {
+      setMicrophoneEnabled(false)
+      await window.desktop.microphone(false).catch((error) => onError(messageOf(error)))
+      return
+    }
+    await enableMicrophone()
+  }
+
+  async function toggleSystemAudio() {
+    if (systemAudioStream) {
+      systemAudioStreamRef.current?.getTracks().forEach((track) => track.stop())
+      systemAudioStreamRef.current = null
+      setSystemAudioStream(null)
+      await window.desktop.systemAudio(false).catch((error) => onError(messageOf(error)))
+      return
+    }
+    if (!activeRef.current || !systemAudioSupported || systemAudioRequesting) return
+    setSystemAudioRequesting(true)
+    onError('')
+    let displayStream: MediaStream | null = null
+    try {
+      const authorized = await window.desktop.systemAudio(true)
+      if (!authorized || !activeRef.current) {
+        if (authorized && mounted.current) await window.desktop.systemAudio(false)
+        return
+      }
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        audio: true,
+        video: { width: 16, height: 16, frameRate: 1 }
+      })
+      displayStream = stream
+      if (!activeRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        if (mounted.current) await window.desktop.systemAudio(false)
+        return
+      }
+      const audioTracks = stream.getAudioTracks()
+      stream.getVideoTracks().forEach((track) => track.stop())
+      if (!audioTracks.some((track) => track.readyState === 'live')) {
+        throw new Error('The selected desktop source did not provide system audio. Check OS permissions and try again.')
+      }
+      const audioStream = new MediaStream(audioTracks)
+      systemAudioStreamRef.current = audioStream
+      setSystemAudioStream(audioStream)
+    } catch (error) {
+      displayStream?.getTracks().forEach((track) => track.stop())
+      if (mounted.current) {
+        await window.desktop.systemAudio(false).catch((disableError) => onError(messageOf(disableError)))
+      }
+      if (activeRef.current) onError(systemAudioError(error))
+    } finally {
+      setSystemAudioRequesting(false)
     }
   }
 
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      activeRef.current = false
+      systemAudioStreamRef.current?.getTracks().forEach((track) => track.stop())
+    }
+  }, [])
+
+  useEffect(() => {
+    if (active) {
+      void enableMicrophone()
+      return
+    }
+    setMicrophoneEnabled(false)
+    systemAudioStreamRef.current?.getTracks().forEach((track) => track.stop())
+    systemAudioStreamRef.current = null
+    setSystemAudioStream(null)
+    void window.desktop.microphone(false).catch((error) => onError(messageOf(error)))
+    void window.desktop.systemAudio(false).catch((error) => onError(messageOf(error)))
+  }, [active, enableMicrophone, onError])
+
   return (
     <>
-      {active && mode === 'mic' && (
-        <Microphone onBusy={onBusy} onError={onError} onTranscript={onTranscript} />
+      {active && microphoneEnabled && (
+        <AudioCapture source="microphone" enabled deviceId={microphoneDevice}
+          onTranscript={onTranscript} onError={captureError} />
       )}
-      {active && mode === 'speaker' && (
-        <Speaker onBusy={onBusy} onError={onError} answer={answer} answering={answering} />
+      {active && systemAudioStream && (
+        <AudioCapture source="system" enabled stream={systemAudioStream}
+          onTranscript={onTranscript} onError={captureError} />
       )}
-      <div className="audio-buttons">
-        <button className="secondary" aria-pressed={mode === 'mic'} onClick={toggleMic}
-          disabled={!active || requesting || answering}
-          title={mode === 'mic' ? 'Disable microphone and discard any recording' : 'Enable microphone'}>
-          {requesting ? <Spinner /> : mode === 'mic' ? <Mic size={16} /> : <MicOff size={16} />}Mic
+      <div className="audio-buttons" role="group" aria-label="Audio capture controls">
+        <button type="button" className={`audio-toggle ${microphoneEnabled ? 'is-active' : ''}`}
+          aria-label="Microphone" aria-busy={microphoneRequesting}
+          aria-pressed={microphoneEnabled} disabled={!active || microphoneRequesting}
+          onClick={() => void toggleMicrophone()}
+          title={microphoneEnabled ? 'Turn microphone off' : 'Turn microphone on'}>
+          {microphoneEnabled ? <Mic size={16} /> : <MicOff size={16} />}
         </button>
-        <button className="secondary" aria-pressed={mode === 'speaker'} disabled={!active || requesting}
-          onClick={() => setMode(mode === 'speaker' ? null : 'speaker')}
-          title={mode === 'speaker' ? 'Disable speaker' : 'Enable speaker'}>
-          {mode === 'speaker' ? <Volume2 size={16} /> : <VolumeX size={16} />}Speaker
+        <button type="button" className={`audio-toggle ${systemEnabled ? 'is-active' : ''}`}
+          aria-label="System audio capture" aria-busy={systemAudioRequesting}
+          aria-pressed={systemEnabled}
+          disabled={!active || !systemAudioSupported || systemAudioRequesting}
+          onClick={() => void toggleSystemAudio()}
+          title={!systemAudioSupported ? 'System audio is not supported on this operating system'
+            : systemEnabled ? 'Turn system audio capture off' : 'Turn system audio capture on'}>
+          {systemEnabled ? <AudioLines size={16} /> : <AudioLinesOff size={16} />}
         </button>
       </div>
     </>

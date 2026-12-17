@@ -19,7 +19,8 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
-    NSMicrophoneUsageDescription: Record a question only when you enable the microphone and start dictation.
+    NSMicrophoneUsageDescription: Capture microphone audio during an active session for transcription.
+    NSAudioCaptureUsageDescription: Capture system audio during an active session for transcription.
 win:
   icon: build/icon.png
   target: nsis

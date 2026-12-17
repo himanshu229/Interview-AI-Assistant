@@ -28,8 +28,8 @@ export function loadPreferences(): Preferences {
     return {
       config: null,
       settings: {
-        model: '', style: 'Script + bullets', protectWindow: false, windowOpacity: defaultWindowOpacity,
-        natural: true
+        model: '', speechModel: '', style: 'Script + bullets', protectWindow: false,
+        windowOpacity: defaultWindowOpacity, natural: true, microphoneDevice: '', systemAudioSource: 'default'
       }
     }
   }

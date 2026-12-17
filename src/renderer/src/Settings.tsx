@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Keyboard, KeyRound, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { AudioLines, Keyboard, KeyRound, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { minWindowOpacity } from '../../shared/contract'
 import type { OpenAIAction, Settings as AppSettings, Snapshot } from '../../shared/contract'
 import { messageOf, useApp } from './store'
 import { CheckBox, ErrorNotice, Heading, Select, Spinner } from './ui'
+import { DeviceSelect } from './audio/DeviceSelect'
 
 export function Settings({ snapshot }: { snapshot: Snapshot }) {
   const { update, showSettings } = useApp()
@@ -18,6 +19,8 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
   const keyInput = useRef<HTMLInputElement>(null)
   const { openAI } = snapshot
   const selectedModel = openAI.status === 'connected' && openAI.models.includes(draft.model) ? draft.model : ''
+  const speechModels = openAI.status === 'connected' ? openAI.speechModels : []
+  const selectedSpeechModel = speechModels.includes(draft.speechModel) ? draft.speechModel : speechModels[0] ?? ''
 
   useEffect(() => { page.current?.focus() }, [])
 
@@ -104,6 +107,37 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
             <CheckBox toggle checked={draft.protectWindow}
               onChange={() => changeSetting('protectWindow', !latest.current.protectWindow)} />
           </label>
+        </section>
+        <section className="panel settings-panel">
+          <Heading icon={AudioLines}>Audio capture</Heading>
+          <label>Microphone device
+            <DeviceSelect device={draft.microphoneDevice}
+              onSelect={(device) => changeSetting('microphoneDevice', device)}
+              onError={setError} disabled={!!busy} />
+          </label>
+          {draft.microphoneDevice && (
+            <p className="help">If this saved device is unavailable, choose another microphone or Default microphone.</p>
+          )}
+          <label>System audio source
+            <Select value={draft.systemAudioSource} disabled={!snapshot.systemAudioSupported}
+              onChange={(event) => changeSetting('systemAudioSource', event.target.value)}>
+              <option value="default">Default system audio output</option>
+            </Select>
+          </label>
+          <p className="help">
+            {snapshot.systemAudioSupported
+              ? 'System audio is captured only after you turn it on in a session and approve the OS prompt.'
+              : 'System-audio capture is not supported on this operating system.'}
+          </p>
+          {openAI.status === 'connected' && (
+            <label>Transcription model
+              <Select value={selectedSpeechModel} disabled={!speechModels.length || !!busy}
+                onChange={(event) => changeSetting('speechModel', event.target.value)}>
+                {!speechModels.length && <option value="">No transcription model available</option>}
+                {speechModels.map((model) => <option key={model} value={model}>{model}</option>)}
+              </Select>
+            </label>
+          )}
         </section>
         <section className="panel settings-panel shortcuts">
           <Heading icon={Keyboard}>Keyboard shortcuts</Heading>

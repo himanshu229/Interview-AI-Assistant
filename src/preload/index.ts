@@ -26,9 +26,8 @@ const desktop: Desktop = {
   endSession: command('endSession'),
   ask: command('ask'),
   microphone: command('microphone'),
+  systemAudio: command('systemAudio'),
   transcribe: command('transcribe'),
-  speak: command('speak'),
-  stopSpeech: command('stopSpeech'),
   closeWindow: command('closeWindow'),
   onSession: (listener) => subscribe('sessionChanged', listener),
   onDelta: (listener) => subscribe('answerDelta', listener)

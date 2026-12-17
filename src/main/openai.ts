@@ -125,9 +125,9 @@ export async function fetchModels(apiKey: string, signal: AbortSignal) {
     const text = available.filter((id) => modelSchema.safeParse(id).success)
       .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
     if (!text.length) throw new UserError('This OpenAI project has no compatible text models. Check its model access.')
-    const speech = ['gpt-transcribe', 'gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1']
-      .find((id) => available.includes(id))
-    return { text, speech }
+    const speechModels = ['gpt-transcribe', 'gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1']
+      .filter((id) => available.includes(id))
+    return { text, speechModels }
   })
 }
 
@@ -212,7 +212,6 @@ export async function transcribe(apiKey: string, audio: ArrayBuffer, model: stri
       model, response_format: 'json'
     }, { signal })
     const text = transcription.text.trim()
-    if (!text) throw new UserError('No speech detected. Check your microphone and try again.')
     return text
   })
 }

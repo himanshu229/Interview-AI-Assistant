@@ -1,9 +1,7 @@
-import { dialog, ipcMain, systemPreferences } from 'electron'
+import { desktopCapturer, dialog, ipcMain, systemPreferences } from 'electron'
 import type { BrowserWindow } from 'electron'
 import { z } from 'zod'
-import { maxSpeechLength } from '../shared/contract'
 import type { Commands, OpenAIConnection, Preferences, Reply } from '../shared/contract'
-import { synthesize } from './native'
 import { answer, fetchModels, transcribe } from './openai'
 import { SessionManager } from './session'
 import { hasLegacyMacKey, readKey, removeKey, savePreferences, storeKey } from './storage'
@@ -22,11 +20,18 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   type Connected = { status: 'connected'; key: string; catalog: Awaited<ReturnType<typeof fetchModels>> }
   let openAI: Exclude<OpenAIConnection, { status: 'connected' }> | Connected = { status: 'checking' }
   let micEnabled = false
-  const pending = new Map<keyof Commands, AbortController>()
+  let systemAudioEnabled = false
+  const macOSVersion = process.platform === 'darwin' ? process.getSystemVersion().split('.').map(Number) : []
+  const [macOSMajor = 0, macOSMinor = 0] = macOSVersion
+  const systemAudioSupported = process.platform === 'win32' ||
+    (process.platform === 'darwin' && (macOSMajor > 14 || (macOSMajor === 14 && macOSMinor >= 2)))
+  const pending = new Map<string, AbortController>()
   const startupController = new AbortController()
 
   function connectionStatus(): OpenAIConnection {
-    return openAI.status === 'connected' ? { status: 'connected', models: openAI.catalog.text } : openAI
+    return openAI.status === 'connected'
+      ? { status: 'connected', models: openAI.catalog.text, speechModels: openAI.catalog.speechModels }
+      : openAI
   }
 
   function requireConnection(): Connected {
@@ -55,7 +60,8 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   function handle<K extends keyof Commands>(
     channel: K,
     schema: z.ZodType<Commands[K][0]>,
-    perform: (payload: Commands[K][0], signal: AbortSignal) => Commands[K][1] | Promise<Commands[K][1]>
+    perform: (payload: Commands[K][0], signal: AbortSignal) => Commands[K][1] | Promise<Commands[K][1]>,
+    requestKey?: (payload: Commands[K][0]) => string
   ) {
     ipcMain.handle(channel, async (event, ...args: unknown[]): Promise<Reply<Commands[K][1]>> => {
       if (event.sender !== contents || event.senderFrame !== contents.mainFrame || !trusted()) {
@@ -64,9 +70,10 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
       if (args.length !== 1) return { ok: false, error: 'Invalid request.' }
       const input = schema.safeParse(args[0])
       if (!input.success) return { ok: false, error: input.error.issues[0]?.message ?? 'Invalid request.' }
-      if (pending.has(channel)) return { ok: false, error: 'That action is already in progress.' }
+      const key = requestKey?.(input.data) ?? channel
+      if (pending.has(key)) return { ok: false, error: 'That action is already in progress.' }
       const controller = new AbortController()
-      pending.set(channel, controller)
+      pending.set(key, controller)
       try {
         return { ok: true, value: await perform(input.data, controller.signal) }
       } catch (error) {
@@ -75,17 +82,19 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
         console.error(`Desktop action ${channel} failed:`, error instanceof Error ? error.name : 'unknown')
         return { ok: false, error: 'The desktop action failed. Please try again.' }
       } finally {
-        pending.delete(channel)
+        pending.delete(key)
       }
     })
   }
 
   function stopSessionWork() {
     micEnabled = false
-    pending.get('ask')?.abort()
-    pending.get('transcribe')?.abort()
-    pending.get('speak')?.abort()
-    pending.get('microphone')?.abort()
+    systemAudioEnabled = false
+    for (const [key, controller] of pending) {
+      if (key === 'ask' || key === 'microphone' || key === 'systemAudio' || key.startsWith('transcribe:')) {
+        controller.abort()
+      }
+    }
   }
 
   const sessions = new SessionManager((session) => {
@@ -124,17 +133,44 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   contents.session.setPermissionCheckHandler((sender, permission, _origin, details) => {
     if (sender !== contents || !trusted() || !details.isMainFrame) return false
     if (permission === 'media') return micEnabled && details.mediaType === 'audio'
-    return permission === 'speaker-selection' || permission === 'clipboard-sanitized-write'
+    if (permission === 'display-capture') return systemAudioEnabled && !!sessions.current()
+    return permission === 'clipboard-sanitized-write'
   })
   contents.session.setPermissionRequestHandler((sender, permission, callback, details) => {
     const audioOnly = 'mediaTypes' in details && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'
     const allowed = permission === 'media' ? micEnabled && audioOnly
-      : permission === 'speaker-selection' || permission === 'clipboard-sanitized-write'
+      : permission === 'display-capture' ? systemAudioEnabled && !!sessions.current()
+      : permission === 'clipboard-sanitized-write'
     callback(sender === contents && trusted() && details.isMainFrame && allowed)
   })
+  contents.session.setDisplayMediaRequestHandler((request, callback) => {
+    if (request.frame?.url !== entry || !request.userGesture || !trusted() || !request.audioRequested ||
+        !systemAudioEnabled || !sessions.current()) {
+      callback(null)
+      return
+    }
+    if (process.platform !== 'win32') {
+      callback(null)
+      return
+    }
+    desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
+      .then((sources) => {
+        const source = sources[0]
+        if (!source || !systemAudioEnabled || !sessions.current()) {
+          callback(null)
+          return
+        }
+        callback({ video: source, audio: 'loopback' })
+      })
+      .catch((error: unknown) => {
+        console.warn('System audio source discovery failed:', error instanceof Error ? error.name : 'unknown')
+        callback(null)
+      })
+  }, { useSystemPicker: process.platform === 'darwin' })
 
   handle('snapshot', z.void(), () => ({
-    ...preferences, openAI: connectionStatus(), session: sessions.current()
+    ...preferences, openAI: connectionStatus(), session: sessions.current(),
+    systemAudioSupported
   }))
   handle('openAIStatus', z.void(), async () => {
     await startup
@@ -149,6 +185,11 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     if (settings.model && settings.model !== preferences.settings.model &&
         (openAI.status !== 'connected' || !openAI.catalog.text.includes(settings.model))) {
       throw new UserError('Connect to OpenAI and choose an available model.')
+    }
+    if (settings.speechModel !== preferences.settings.speechModel && settings.speechModel &&
+        (openAI.status !== 'connected' ||
+        !openAI.catalog.speechModels.includes(settings.speechModel))) {
+      throw new UserError('Choose an available transcription model in Settings.')
     }
     const next = { ...preferences, settings }
     savePreferences(next)
@@ -173,9 +214,9 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
       if (response === 1 && !signal.aborted) {
         removeKey()
         openAI = { status: 'missing', legacyMacKey: hasLegacyMacKey() }
-        pending.get('ask')?.abort()
-        pending.get('transcribe')?.abort()
-        pending.get('microphone')?.abort()
+        for (const [key, controller] of pending) {
+          if (key === 'ask' || key === 'microphone' || key.startsWith('transcribe:')) controller.abort()
+        }
       }
     }
     return connectionStatus()
@@ -199,15 +240,20 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
   })
   handle('microphone', z.boolean(), async (enabled, signal) => {
     if (!enabled) {
-      pending.get('transcribe')?.abort()
+      pending.get('transcribe:microphone')?.abort()
       micEnabled = false
       return false
     }
     sessions.active()
-    requireConnection()
+    const connected = requireConnection()
+    const speechModel = connected.catalog.speechModels.includes(preferences.settings.speechModel)
+      ? preferences.settings.speechModel : connected.catalog.speechModels[0]
+    if (!speechModel || !connected.catalog.speechModels.includes(speechModel)) {
+      throw new UserError('No transcription model is available. Choose one in Settings.')
+    }
     const { response } = await dialog.showMessageBox(window, {
       type: 'question', message: 'Enable microphone dictation?',
-      detail: "Recording starts only when you press Record. Stop & transcribe sends the clip to OpenAI. Only record with everyone's permission.",
+      detail: "Microphone audio is transcribed with OpenAI while enabled. Only record with everyone's permission.",
       buttons: ['Cancel', 'Enable microphone'], cancelId: 0, defaultId: 0, signal
     })
     if (response !== 1 || signal.aborted) return false
@@ -220,16 +266,36 @@ export function attachDesktop(window: BrowserWindow, entry: string, initialPrefe
     micEnabled = true
     return true
   })
-  handle('transcribe', audioSchema, async (audio, signal) => {
+  handle('systemAudio', z.boolean(), async (enabled, signal) => {
+    if (!enabled) {
+      systemAudioEnabled = false
+      pending.get('transcribe:system')?.abort()
+      return false
+    }
     sessions.active()
-    if (!micEnabled) throw new UserError('Enable the microphone before transcribing.')
+    if (!systemAudioSupported) {
+      throw new UserError('System audio capture is not supported on this operating system.')
+    }
+    const connected = requireConnection()
+    if (!connected.catalog.speechModels.length) {
+      throw new UserError('No transcription model is available to this key.')
+    }
+    signal.throwIfAborted()
+    sessions.active()
+    systemAudioEnabled = true
+    return true
+  })
+  handle('transcribe', audioSchema, async ({ audio, source }, signal) => {
+    sessions.active()
+    if (source === 'microphone' ? !micEnabled : !systemAudioEnabled) {
+      throw new UserError(`Enable ${source === 'microphone' ? 'the microphone' : 'system audio'} before transcribing.`)
+    }
     const { key, catalog } = requireConnection()
-    if (!catalog.speech) throw new UserError('No transcription model is available to this key.')
-    return transcribe(key, audio, catalog.speech, signal)
-  })
-  handle('speak', z.string().trim().min(1).max(maxSpeechLength), (text, signal) => {
-    sessions.active()
-    return synthesize(text, signal)
-  })
-  handle('stopSpeech', z.void(), () => pending.get('speak')?.abort())
+    const model = catalog.speechModels.includes(preferences.settings.speechModel)
+      ? preferences.settings.speechModel : catalog.speechModels[0]
+    if (!model || !catalog.speechModels.includes(model)) {
+      throw new UserError('Choose an available transcription model in Settings.')
+    }
+    return transcribe(key, audio, model, signal)
+  }, ({ source }) => `transcribe:${source}`)
 }

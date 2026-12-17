@@ -27,7 +27,7 @@ export class SessionManager {
 
   start(config: SessionConfig) {
     if (this.current()) throw new UserError('End the current session first.')
-    this.update({ id: randomUUID(), config })
+    this.update({ id: randomUUID(), config, startedAt: Date.now() })
   }
 
   end() {

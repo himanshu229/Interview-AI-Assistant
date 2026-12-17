@@ -5,11 +5,11 @@
 | Area | Implementation |
 | --- | --- |
 | Setup | Interview context, Bullet points/Script + bullets/Full script style, Short/Balanced/Detailed length, and conversational language On or Off |
-| Workspace | Company and position in the header; editable question, streamed answer, progress feedback, audio toolbar and end confirmation. No session time limit. |
-| Answers | Enter submits, Shift+Enter inserts a line. The current answer is replaced on a new submission. Code blocks support copy and expand/collapse. |
-| Settings | Screen opacity and best-effort capture protection; Submit question shortcut; OpenAI connection and model selection. Back shares the Settings gear's title-bar slot. |
-| Audio | Explicit microphone permission and recording, input meter, device selection, editable transcription, local read-aloud, stop and volume |
-| Desktop | Single instance, fixed 620 × 580 window, icon-only title bar controls, safe close, tray/menu bar, normal process visibility, DMG and NSIS packaging |
+| Workspace | Header with Microphone and System Audio icons followed by the `MM:SS` end-session button, editable question, streamed answer and transcript review. Sessions remain unlimited. |
+| Questions and answers | Enter submits; Shift+Enter inserts a line. Transcripts are source-labeled and timestamped, and can be added to the question for review before submission. The response panel contains only answer content, loading feedback or errors. |
+| Settings | Screen opacity, capture protection, microphone device, default system-audio source, OpenAI connection, answer model and transcription model. |
+| Audio | Independent microphone and system-audio capture, separate WebM transcription segments, source-specific status, session cleanup and device persistence. Text-to-speech and playback controls are removed. |
+| Desktop | Single instance, fixed 620 × 580 window, compact title bar controls, safe close, tray/menu bar, normal process visibility, DMG and NSIS packaging |
 | Failures | Input validation, missing or invalid key, unavailable model, access, quota, rate limits, connection and timeout errors, audio permissions, device failures and interrupted responses |
 
 ## Source and build files
@@ -18,12 +18,12 @@
 | --- | --- |
 | Root | [package.json](./package.json), [package-lock.json](./package-lock.json), [.nvmrc](./.nvmrc), [.gitignore](./.gitignore), [tsconfig.json](./tsconfig.json) |
 | Build | [electron.vite.config.ts](./electron.vite.config.ts), [electron-builder.yml](./electron-builder.yml), [build/](./build/) (`icon.svg`, `icon.png`, `entitlements.mac.plist`) |
-| [src/main/](./src/main/) | `index.ts` window and tray, `ipc.ts` handlers, `validation.ts` schemas, `session.ts` lifecycle, `storage.ts` preferences and encryption, `openai.ts` requests, `native.ts` OS actions |
-| [src/main/native/](./src/main/native/) | `key-vault.swift` compiled into the macOS Secure Enclave helper; `speech-win.ps1` bundled for local Windows speech |
+| [src/main/](./src/main/) | `index.ts` window and tray, `ipc.ts` handlers and capture permissions, `validation.ts` schemas, `session.ts` lifecycle, `storage.ts` preferences and encryption, `openai.ts` requests |
+| [src/main/native/](./src/main/native/) | `key-vault.swift` compiled into the macOS Secure Enclave helper |
 | [src/shared/](./src/shared/) and [src/preload/](./src/preload/) | `contract.ts` and `index.ts` for the typed desktop API |
 | [src/renderer/](./src/renderer/) | `index.html` entry and production security policy |
 | [src/renderer/src/](./src/renderer/src/) | `main.tsx`, `store.ts`, `ui.tsx`, `styles.css`, `Setup.tsx`, `Workspace.tsx`, `Settings.tsx`, `Answer.tsx` |
-| [Audio components](./src/renderer/src/audio/) | `AudioControls.tsx`, `DeviceSelect.tsx`, `Microphone.tsx`, `Speaker.tsx` |
+| [Audio components](./src/renderer/src/audio/) | `AudioControls.tsx`, `AudioCapture.tsx`, `DeviceSelect.tsx` |
 | Documentation | [README](./README.md), [Setup](./SETUP.md), [Architecture](./ARCHITECTURE.md), this implementation guide and [Progress](./PROGRESS.md) |
 
 ## Technical decisions and limits
@@ -37,8 +37,10 @@
 - OpenAI HTTP and streamed errors are captured in the main process. The original SDK error or provider payload is retained as the error cause, not dumped to logs or sent over IPC. Logs include the HTTP status, provider error code, error type and `x-request-id` when available. The UI shows the provider's message with API keys redacted and adds guidance where appropriate.
 - Only a reported `rate_limit_exceeded` is retried: up to three retries with 1-, 2- and 4-second minimum delays, respecting longer `Retry-After` or `retry-after-ms` values within the overall request deadline. Backoff stops on cancellation and never replays text already shown. `insufficient_quota` surfaces billing guidance immediately and is never retried. A bare HTTP 429 does not trigger a retry.
 - Highlight.js common grammars cover JavaScript, TypeScript, React/JSX/TSX, Java, Python, SQL and other languages. Short unlabeled blocks use automatic detection; unknown grammars remain readable, copyable plain text.
-- The microphone and speaker are mutually exclusive. Device and volume choices belong to the active audio controls. Recording is capped at three minutes per clip; IPC rejects audio above 20 MiB. Disabling input, opening settings or leaving the active session discards unsubmitted audio.
-- Local speech depends on the system voice, OS tools and device support. Permission and output availability vary by machine. The app neither records the system mix nor automatically submits transcripts.
+- Sessions remain unlimited and the header timer counts elapsed time from the main-process start timestamp. End Session clears the session and lets renderer cleanup release media tracks.
+- Microphone capture uses the saved `getUserMedia` device and starts after the active-session permission flow. System audio uses Electron desktop capture: Windows loopback requires a display source, whose video track is stopped immediately; macOS uses the native display picker and requires macOS 14.2+. The System Audio waveform icon starts off and requires a click to start capture.
+- Audio is divided into independent 20-second WebM clips. OpenAI transcription model availability is checked against the connected account; model selection is persisted. Source-labeled transcripts with timestamps stay in the workspace until the user chooses **Add to question**. Transcripts are never automatically submitted.
+- Microphone access and system-audio permissions vary by machine and OS. The current build was type-checked on macOS, but the live microphone and system-audio paths require validation on target hardware and a connected OpenAI project. The code does not claim unsupported or unverified OS capture as working.
 - Capture protection uses Electron's platform API. It defaults off for new profiles; saved settings are respected. It cannot guarantee exclusion on macOS ScreenCaptureKit or all Windows sharing tools. Opacity is separate: Settings is always fully opaque; Setup and Session use the saved value (default 90%). The process and tray remain visible.
 
 See [Progress](./PROGRESS.md) for the distinction between implementation, local verification and outstanding release work.

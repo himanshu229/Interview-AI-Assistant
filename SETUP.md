@@ -13,7 +13,7 @@ npm ci
 
 Skip `nvm install` if Node 24 is already installed. With another version manager or a Windows installer, ensure `node --version` reports `v24.x` before running npm commands. The initial install/build needs network access to download dependencies and platform binaries.
 
-macOS source builds need the Xcode Command Line Tools (`xcode-select --install`) to compile the Secure Enclave helper. The installer bundles the helper; installed users do not need Swift. OpenAI key storage requires a Mac with Secure Enclave (Apple silicon or an Intel Mac with T2). Local speech uses `say` on macOS and Windows PowerShell with System.Speech on Windows. Follow your organization's device policies rather than disabling security controls.
+macOS source builds need the Xcode Command Line Tools (`xcode-select --install`) to compile the Secure Enclave helper. The installer bundles the helper; installed users do not need Swift. OpenAI key storage requires a Mac with Secure Enclave (Apple silicon or an Intel Mac with T2). Follow your organization's device policies rather than disabling security controls.
 
 ## Launch
 
@@ -40,21 +40,21 @@ In **Settings**, **Screen opacity** applies to Setup and Session (40% to 100%; d
 1. Open **Settings** in the title bar. Use a key from your own OpenAI API project with appropriate access and billing. A ChatGPT subscription alone does not provide API access.
 2. Paste the key into the inline **OpenAI API key** field, then click **Connect** or press Enter. No `.env` file is needed. Do not enter a key into the question or instructions.
 3. The app checks access and saves the key only if the project lists a compatible text model. The check does not generate a sample answer. On later launches, the app reconnects and reloads the model list automatically.
-4. Choose a model; your selection saves automatically. Use **Delete key** to remove the credential from the device. To rotate it, delete the saved key, then connect with the replacement. Deleting a local key does not revoke it at OpenAI.
+4. Choose an answer model and, when available, a transcription model; selections save automatically. Use **Delete key** to remove the credential from the device. To rotate it, delete the saved key, then connect with the replacement. Deleting a local key does not revoke it at OpenAI.
 
 If reconnection fails, Settings shows the reason and lets you retry or delete the saved key. If credentials are rejected, check your project key and model access. An accepted key does not guarantee billing eligibility or access to every inference or transcription endpoint.
 
 ## Run a session
 
-- Enter company and position, choose a response style and length, and optionally add custom instructions and a job description. New profiles default to **Script + bullets**, **Balanced**, and **On** for **Human and natural language**. **Start Session** saves these preferences and opens a session with no time limit.
+- Enter company and position, choose a response style and length, and optionally add custom instructions and a job description. New profiles default to **Script + bullets**, **Balanced**, and **On** for **Human and natural language**. **Start Session** saves these preferences, begins microphone permission setup and opens an unlimited session with an elapsed-time clock.
 - Response styles: **Bullet points** gives concise, scannable talking points and often omits system design diagrams. **Script + bullets** combines a bulleted summary with full-sentence, conversational explanations. **Full script** gives complete paragraph-style answers written word-for-word as you would say them.
 - Answers are technical by default. Scenario and behavioral answers use Situation, Task, Action, and Result (STAR). Code and explanations are included when the question asks for code.
-- Type a question, then press **Enter** or **Submit**. **Shift+Enter** still works in the question field for multiline input.
-- For voice input, click **Mic**, confirm permission, select a device, then press **Record**. **Stop & transcribe** sends that clip to OpenAI. Review or edit the transcript before submitting. **Discard recording** deletes the clip without sending it. If access is denied, check microphone privacy settings for the app (Electron in development).
-- For read-aloud, enable **Speaker**, choose an available output and volume, then press **Read aloud** after an answer finishes. Use **Stop playback** to interrupt it.
-- **End session** clears the question and answer. Minimizing does not end a session.
+- Type a question, then press **Enter** to submit. **Shift+Enter** inserts a new line. There is no visible Submit button.
+- Microphone capture starts by default after you approve its permission. Choose the saved input device in **Settings → Audio capture**. Captured speech is transcribed in separate clips and appears with a **Microphone** label and timestamp. Review a transcript and choose **Add to question** before submitting it.
+- **System Audio** is off by default, shown by a crossed-out waveform icon. Click the icon in the header to capture computer output and approve the OS picker if prompted. Transcripts are labeled **System Audio** and are never submitted automatically. Windows uses Electron's loopback capture; macOS uses the system display picker and requires macOS 14.2 or later. Electron requires display capture to obtain system audio; the video track is stopped immediately and no frames are stored or sent to OpenAI.
+- To stop either input, turn off its header control. The header's `MM:SS` button starts at `00:00` and counts up. Click it and confirm to end the session, stop capture, and clear the question, transcripts, and answer. Minimizing does not end a session.
 
-Use assistance and recording only when allowed by the interview rules and everyone being recorded. On macOS, ScreenCaptureKit can still capture protected windows. Windows capture behavior depends on the OS and sharing application. For privacy, minimize the window or share only the intended application.
+Use assistance and recording only when allowed by the interview rules and everyone being recorded. macOS system-audio capture requires OS permission and may capture audio from protected windows. For macOS 14.2 and later, `NSAudioCaptureUsageDescription` is included in the packaged app; when running from an IDE, macOS may attribute permission to the parent application. Windows loopback capture uses the primary display source internally, though the video track is stopped immediately. For privacy, minimize the window or share only the intended application.
 
 ## Local files
 

@@ -38,10 +38,13 @@ export const modelSchema = z.string().max(200)
 
 const settingsFields = z.strictObject({
   model: z.union([z.literal(''), modelSchema]),
+  speechModel: z.string().max(200),
   style: z.enum(styles),
   protectWindow: z.boolean(),
   windowOpacity: z.int().min(minWindowOpacity).max(100),
-  natural: z.boolean()
+  natural: z.boolean(),
+  microphoneDevice: z.string().max(256),
+  systemAudioSource: z.literal('default')
 })
 const legacyShortcutKeys = ['F', 'J', 'K', 'L', 'M', 'P', 'Q', 'T'] as const
 const legacyStyles: Record<string, (typeof styles)[number]> = {
@@ -57,6 +60,9 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
     windowWidth: z.int().optional(),
     windowHeight: z.int().optional(),
     windowOpacity: settingsFields.shape.windowOpacity.default(defaultWindowOpacity),
+    speechModel: settingsFields.shape.speechModel.default(''),
+    microphoneDevice: settingsFields.shape.microphoneDevice.default(''),
+    systemAudioSource: settingsFields.shape.systemAudioSource.default('default'),
     style: z.preprocess((style) => typeof style === 'string' ? legacyStyles[style] ?? style : style,
       settingsFields.shape.style),
     natural: settingsFields.shape.natural.optional(),
@@ -92,7 +98,12 @@ export const questionSchema = z.strictObject({
   requestId: z.uuid()
 })
 
-export const audioSchema = z.instanceof(ArrayBuffer).refine((audio) => {
+const audioDataSchema = z.instanceof(ArrayBuffer).refine((audio) => {
   if (audio.byteLength < 4 || audio.byteLength > 20 * 1024 * 1024) return false
   return new DataView(audio).getUint32(0) === 0x1a45dfa3
-}, 'Record a shorter question using the microphone.')
+}, 'The audio clip must be valid WebM and no larger than 20 MiB.')
+
+export const audioSchema = z.strictObject({
+  audio: audioDataSchema,
+  source: z.enum(['microphone', 'system'])
+})

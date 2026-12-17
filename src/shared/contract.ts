@@ -8,7 +8,6 @@ export const styleDescriptions: Record<(typeof styles)[number], string> = {
 export const maxQuestionLength = 12_000
 export const maxInstructionsLength = 4_000
 export const maxJobDescriptionLength = 8_000
-export const maxSpeechLength = 1_500
 export const minWindowOpacity = 40
 export const defaultWindowOpacity = 90
 
@@ -22,10 +21,13 @@ export interface SessionConfig {
 
 export interface Settings {
   model: string
+  speechModel: string
   style: (typeof styles)[number]
   protectWindow: boolean
   windowOpacity: number
   natural: boolean
+  microphoneDevice: string
+  systemAudioSource: string
 }
 
 export interface SessionSetup extends Pick<Settings, 'style' | 'natural'> {
@@ -48,19 +50,30 @@ export interface Preferences {
 export interface Session {
   id: string
   config: SessionConfig
+  startedAt: number
+}
+
+export type AudioSource = 'microphone' | 'system'
+
+export interface AudioTranscript {
+  id: string
+  source: AudioSource
+  timestamp: number
+  text: string
 }
 
 export type OpenAIConnection =
   | { status: 'checking' }
   | { status: 'missing'; legacyMacKey: boolean }
   | { status: 'failed'; message: string }
-  | { status: 'connected'; models: string[] }
+  | { status: 'connected'; models: string[]; speechModels: string[] }
 
 export type OpenAIAction = { action: 'connect'; key: string } | { action: 'reconnect' | 'delete' }
 
 export interface Snapshot extends Preferences {
   session: Session | null
   openAI: OpenAIConnection
+  systemAudioSupported: boolean
 }
 
 export interface AnswerDelta {
@@ -78,9 +91,8 @@ export interface Commands {
   endSession: [void, void]
   ask: [{ question: string; requestId: string }, void]
   microphone: [boolean, boolean]
-  transcribe: [ArrayBuffer, string]
-  speak: [string, ArrayBuffer]
-  stopSpeech: [void, void]
+  systemAudio: [boolean, boolean]
+  transcribe: [{ audio: ArrayBuffer; source: AudioSource }, string]
   closeWindow: [void, void]
 }
 

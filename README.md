@@ -7,12 +7,11 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 ## Phase 1 features
 
 - Save the company, position, job description, and instructions. In Setup, choose a response style, Short/Balanced/Detailed length, and whether to use conversational language. Scenario answers use STAR; code and explanations are included when requested.
-- Start a session with no time limit. It runs until you end it.
+- Start an unlimited session with a live elapsed-time clock; end it from the header.
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
-- Dictate with a selected microphone, monitor input level, edit the transcript, then submit it yourself.
-- Read an answer aloud with a local system voice, playback volume and an output selector where available.
-- Connect to OpenAI from Settings, load available models on launch, and adjust screen opacity.
-- Use a fixed 620 × 580 window. The Settings gear becomes a Back arrow while Settings is open.
+- Capture microphone and supported system audio independently. Review source-labeled, timestamped transcripts and add selected text to the question before submitting.
+- Configure the microphone device and transcription model in Settings. Connect to OpenAI, load available models on launch, and adjust screen opacity.
+- Use a fixed 620 × 580 window. The header shows Microphone, System Audio, the `MM:SS` end-session button, Settings and Close.
 - Minimize and restore normally, use the system tray/menu bar, and adjust the window opacity and OS capture protection.
 
 ## Install and run from source
@@ -52,6 +51,6 @@ Installers go into `release/`. Installed applications include Electron's runtime
 
 Electron, Electron Builder, electron-vite, React, TypeScript, Tailwind CSS, Lucide React, Zustand, Zod, the OpenAI SDK, React Markdown and Highlight.js. Inter is bundled locally.
 
-Only record with consent. The app does not capture system audio, hide its process or circumvent monitoring. Capture protection is not a guarantee; minimize the app or share a different window instead. Do not put secrets into interview fields. If you enter a job description, it is saved locally and sent to OpenAI with answer requests.
+Only capture audio with consent. Microphone capture begins after permission is approved in an active session. System Audio is off by default and requires an explicit click and OS approval where supported. Windows loopback uses a display source but stops its video track immediately; macOS uses the system display picker and requires macOS 14.2 or later. Do not put secrets into interview fields. If you enter a job description, it is saved locally and sent to OpenAI with answer requests.
 
 [Setup and packaging](./SETUP.md) · [Architecture](./ARCHITECTURE.md) · [Implementation and file map](./IMPLEMENTATION.md) · [Progress and limitations](./PROGRESS.md)
