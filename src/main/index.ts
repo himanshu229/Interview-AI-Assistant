@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, screen } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { appName } from '../shared/contract'
 import { attachDesktop } from './ipc'
+import { setOpenAITransport } from './openai'
 import { loadPreferences, useExistingProfile } from './storage'
 import { UserError } from './validation'
 
@@ -48,6 +49,9 @@ function rendererEntry() {
 }
 
 async function launch() {
+  // Chromium's network stack keeps OpenAI connections warm between questions (Node's pool drops them after
+  // about 4 s idle) and uses the system proxy and certificate settings.
+  setOpenAITransport((input, init) => net.fetch(input instanceof URL ? input.href : input, init))
   const entry = rendererEntry()
   const preferences = loadPreferences()
   const width = 520

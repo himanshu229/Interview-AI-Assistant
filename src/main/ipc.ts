@@ -1,4 +1,4 @@
-import { desktopCapturer, dialog, globalShortcut, ipcMain, screen, systemPreferences } from 'electron'
+import { app, desktopCapturer, dialog, globalShortcut, ipcMain, screen, systemPreferences } from 'electron'
 import type { BrowserWindow, NativeImage, WebPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -6,9 +6,14 @@ import { z } from 'zod'
 import { appName, isGlobalShortcut, screenshotActions, shortcutActions } from '../shared/contract'
 import type {
   Commands, GlobalShortcutAction, KeyboardShortcuts, OpenAIConnection, Preferences, Reply, ScreenshotAction,
-  ScreenshotEvent, ScreenshotShortcuts, ShortcutAction
+  ScreenshotEvent, ScreenshotShortcuts, Session, ShortcutAction
 } from '../shared/contract'
-import { answer, fetchModels, screenshotInput, supportsImageInput, transcribe } from './openai'
+import { createLatencyTrace } from './latency'
+import {
+  answer, chooseReasoningEffort, fetchModels, forgetOpenAIClient, isDemandingQuestion, screenshotInput,
+  sessionInstructions, supportsImageInput, transcribe
+} from './openai'
+import type { AnswerRequest } from './openai'
 import {
   captureDisplay, cropSelection, describeShortcut, hideSettleMs, screenPermissionMessage, selectArea, toAccelerators,
   toImageURL
@@ -22,6 +27,8 @@ import {
 // Unclaimed captures are dropped quickly so screenshots never linger in memory.
 const screenshotClaimMs = 30_000
 const accessProbeMs = 15_000
+// Answer timings are logged in development, or in a packaged app started with NEXORA_LATENCY_LOG=1.
+const latencyLogging = !app.isPackaged || process.env.NEXORA_LATENCY_LOG === '1'
 
 export interface CaptureWindows {
   overlayPreferences: WebPreferences
@@ -464,6 +471,7 @@ export function attachDesktop(
       })
       if (response === 1 && !signal.aborted) {
         removeKey()
+        forgetOpenAIClient()
         openAI = { status: 'missing', legacyMacKey: hasLegacyMacKey() }
         for (const [key, controller] of pending) {
           if (key === 'ask' || key === 'microphone' || key.startsWith('transcribe:')) controller.abort()
@@ -490,30 +498,50 @@ export function attachDesktop(
     return next.settings
   })
   handle('endSession', z.void(), () => sessions.end())
-  handle('ask', questionSchema, ({ question, requestId }, signal) => {
+  function answerRequest(session: Session, input: AnswerRequest['input'], isScreenshot: boolean, question = '') {
+    const { model, reasoningEffort } = preferences.settings
+    return {
+      model, input,
+      instructions: sessionInstructions(session, isScreenshot),
+      reasoningEffort: chooseReasoningEffort(model, reasoningEffort, isScreenshot || isDemandingQuestion(question)),
+      cacheKey: `nexora-${session.id}`
+    }
+  }
+  async function streamAnswerTo(
+    requestId: string, kind: string, signal: AbortSignal, prepare: () => [string, AnswerRequest]
+  ) {
+    const trace = createLatencyTrace(kind, requestId, latencyLogging)
+    try {
+      const [key, request] = prepare()
+      trace.mark('prepared')
+      trace.detail('model', request.model)
+      trace.detail('effort', request.reasoningEffort ?? 'model-default')
+      await answer(key, request, signal, (text) => {
+        if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
+      }, trace)
+      trace.finish('ok')
+    } catch (error) {
+      trace.finish(signal.aborted ? 'aborted' : 'error')
+      throw error
+    }
+  }
+  handle('ask', questionSchema, ({ question, requestId }, signal) => streamAnswerTo(requestId, 'ask', signal, () => {
     const session = sessions.active()
     const { key, catalog } = requireConnection()
     if (!catalog.text.includes(preferences.settings.model)) throw new UserError('Choose an available model in Settings.')
-    return answer(key, question, session.config, {
-      ...preferences.settings, style: session.style, natural: session.natural
-    }, signal, (text) => {
-      if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
-    })
-  })
-  handle('analyzeScreenshot', screenshotRequestSchema, ({ token, requestId }, signal) => {
-    const session = sessions.active()
-    const screenshot = capturedScreenshot
-    if (!screenshot || screenshot.token !== token) throw new UserError('This screenshot is no longer available. Capture it again.')
-    discardScreenshot()
-    const modelError = screenshotModelError()
-    if (modelError) throw new UserError(modelError)
-    const { key } = requireConnection()
-    return answer(key, screenshotInput(toImageURL(screenshot.image)), session.config, {
-      ...preferences.settings, style: session.style, natural: session.natural
-    }, signal, (text) => {
-      if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
-    }, true)
-  }, () => 'ask')
+    return [key, answerRequest(session, question, false, question)]
+  }))
+  handle('analyzeScreenshot', screenshotRequestSchema, ({ token, requestId }, signal) =>
+    streamAnswerTo(requestId, 'screenshot', signal, () => {
+      const session = sessions.active()
+      const screenshot = capturedScreenshot
+      if (!screenshot || screenshot.token !== token) throw new UserError('This screenshot is no longer available. Capture it again.')
+      discardScreenshot()
+      const modelError = screenshotModelError()
+      if (modelError) throw new UserError(modelError)
+      const { key } = requireConnection()
+      return [key, answerRequest(session, screenshotInput(toImageURL(screenshot.image)), true)]
+    }), () => 'ask')
   handle('microphone', z.boolean(), async (enabled, signal) => {
     if (!enabled) {
       pending.get('transcribe:microphone')?.abort()

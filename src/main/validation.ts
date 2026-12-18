@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import {
   defaultScreenshotShortcuts, defaultShortcuts, defaultWindowOpacity, hideShortcut, initialConfig, isGlobalShortcut,
-  legacyScreenshotShortcuts, maxInstructionsLength, maxJobDescriptionLength, maxQuestionLength, minWindowOpacity, responseLengths,
-  screenshotActions, shortcutActions, shortcutsOverlap, styles
+  legacyScreenshotShortcuts, maxInstructionsLength, maxJobDescriptionLength, maxQuestionLength, minWindowOpacity,
+  reasoningEfforts, responseLengths, screenshotActions, shortcutActions, shortcutsOverlap, styles
 } from '../shared/contract'
 import type { Preferences, SessionConfig, ShortcutAction } from '../shared/contract'
 
@@ -63,6 +63,7 @@ const screenshotShortcutsSchema = z.strictObject({
 
 const settingsFields = z.strictObject({
   model: z.union([z.literal(''), modelSchema]),
+  reasoningEffort: z.enum(reasoningEfforts),
   speechModel: z.string().max(200),
   style: z.enum(styles),
   protectWindow: z.boolean(),
@@ -105,6 +106,7 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
     windowHeight: z.int().optional(),
     windowOpacity: settingsFields.shape.windowOpacity.default(defaultWindowOpacity),
     speechModel: settingsFields.shape.speechModel.default(''),
+    reasoningEffort: settingsFields.shape.reasoningEffort.default('auto'),
     microphoneDevice: settingsFields.shape.microphoneDevice.default(''),
     systemAudioSource: settingsFields.shape.systemAudioSource.default('default'),
     style: z.preprocess((style) => typeof style === 'string' ? legacyStyles[style] ?? style : style,

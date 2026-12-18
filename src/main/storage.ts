@@ -40,7 +40,7 @@ export function loadPreferences(): Preferences {
     return {
       config: null,
       settings: {
-        model: '', speechModel: '', style: 'Script + bullets', protectWindow: true,
+        model: '', reasoningEffort: 'auto', speechModel: '', style: 'Script + bullets', protectWindow: true,
         windowOpacity: defaultWindowOpacity, natural: true, microphoneDevice: '', systemAudioSource: 'default',
         shortcuts: { ...defaultShortcuts }, screenshotShortcuts: { ...defaultScreenshotShortcuts }
       }

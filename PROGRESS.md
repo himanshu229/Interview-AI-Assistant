@@ -58,6 +58,16 @@ The simplified Setup and Settings passed the Node 24 build and an isolated Elect
 - Windows was cross-packaged on macOS, not installed or run on Windows. The local builds are not publisher-signed or notarized.
 - A nonfatal macOS Electron helper resource warning appeared during local launches; sandboxing remains enabled. Model availability changes over time. The models endpoint does not advertise complete parameter support. Window capture exclusion is not universal.
 
+## Answer latency
+
+- Short answers stream immediately instead of appearing only after completion, and the over-75-word rewrite request is gone.
+- Configurable reasoning effort (Auto by default) for GPT-5 and o-series models, with a one-time fallback to the model default.
+- Session instructions are built once and sent with a session `prompt_cache_key`; the OpenAI client is reused and requests use Electron `net.fetch` for long-lived connections.
+- The Markdown renderer is preloaded, unlabelled code is auto-highlighted only after streaming, and a Generating indicator shows while text arrives.
+- Transcript answers send one minute and about 2,000 characters of context instead of two minutes and up to 12,000; questions starting with fillers such as "Actually," are recognized.
+- Screenshots above 1.5 MB as PNG are sent as quality-90 JPEG.
+- Verified with a scripted transport (streaming, usage capture, effort fallback) and a local launch. Live latency was not measured because this development network blocks the OpenAI API; `scripts/benchmark-answers.mts` measures it with a real key.
+
 ## Next steps
 
 Configure an authorized API project in Settings and confirm the live service and audio flows on the intended devices. Validate system audio on Windows and macOS, including permission denial, source cancellation and device removal. Before distribution, validate the installed app on both platforms, review the Mac helper warning on a signed build, sign the release artifacts and notarize the macOS build.

@@ -4,6 +4,9 @@ export const appName = packageMetadata.productName
 
 export const responseLengths = ['Short', 'Balanced', 'Detailed'] as const
 export const styles = ['Bullet points', 'Script + bullets', 'Full script'] as const
+// `auto` uses the lowest effort the model supports, and a little more for design, coding, and screenshot questions.
+export const reasoningEfforts = ['auto', 'fastest', 'low', 'medium', 'high', 'default'] as const
+export type ReasoningPreference = (typeof reasoningEfforts)[number]
 export const shortcutActions = [
   'answerFromTranscript', 'clearTranscript', 'clearQuestion', 'focusChat', 'clearResponse',
   'scrollResponseUp', 'scrollResponseDown'
@@ -73,6 +76,7 @@ export interface SessionConfig {
 
 export interface Settings {
   model: string
+  reasoningEffort: ReasoningPreference
   speechModel: string
   style: (typeof styles)[number]
   protectWindow: boolean

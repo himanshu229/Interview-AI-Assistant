@@ -6,7 +6,8 @@ import { selectionSchema, UserError } from './validation'
 
 // OpenAI scales high-detail images to fit 2048 px, so larger uploads only add transfer time.
 const maxImageSide = 2048
-const maxPngBytes = 4 * 1024 * 1024
+// Larger PNGs switch to high-quality JPEG, which keeps text readable at a fraction of the upload size.
+const maxPngBytes = 1.5 * 1024 * 1024
 const maxUploadBytes = 15 * 1024 * 1024
 export const minSelectionSize = 8
 // Give the OS compositor time to remove hidden assistant windows from the next frame.

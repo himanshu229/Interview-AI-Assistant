@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { createContext, memo, useContext, useEffect, useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import hljs from 'highlight.js/lib/common'
@@ -9,15 +9,19 @@ import { IconButton } from './ui'
 hljs.registerAliases(['react', 'jsx'], { languageName: 'javascript' })
 hljs.registerAliases(['tsx'], { languageName: 'typescript' })
 
+// Language detection tries every grammar, so it waits until the answer has finished streaming.
+const StreamingContext = createContext(false)
+
 const CodeBlock = memo(function CodeBlock({ code, language }: { code: string; language: string }) {
   const [expanded, setExpanded] = useState(true)
   const [copied, setCopied] = useState(false)
   const report = useApp((state) => state.report)
+  const streaming = useContext(StreamingContext)
   const highlighted = useMemo(() => {
-    if (!language && code.length <= 10_000) return hljs.highlightAuto(code)
+    if (!language && !streaming && code.length <= 10_000) return hljs.highlightAuto(code)
     const grammar = hljs.getLanguage(language) ? language : 'plaintext'
     return hljs.highlight(code, { language: grammar, ignoreIllegals: true })
-  }, [code, language])
+  }, [code, language, streaming])
 
   useEffect(() => {
     if (!copied) return
@@ -63,12 +67,14 @@ const components: Components = {
   }
 }
 
-export default memo(function Answer({ text }: { text: string }) {
+export default memo(function Answer({ text, streaming = false }: { text: string; streaming?: boolean }) {
   return (
-    <div className="markdown">
-      <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed components={components}>
-        {text}
-      </Markdown>
-    </div>
+    <StreamingContext.Provider value={streaming}>
+      <div className="markdown">
+        <Markdown skipHtml disallowedElements={['img', 'a']} unwrapDisallowed components={components}>
+          {text}
+        </Markdown>
+      </div>
+    </StreamingContext.Provider>
   )
 })

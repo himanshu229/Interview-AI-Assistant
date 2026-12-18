@@ -3,12 +3,21 @@ import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { AudioLines, Keyboard, KeyRound, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { hideShortcut, minWindowOpacity, screenshotActions, shortcutActions, shortcutsOverlap } from '../../shared/contract'
 import type {
-  OpenAIAction, ScreenshotAction, Settings as AppSettings, ShortcutAction, Snapshot
+  OpenAIAction, ReasoningPreference, ScreenshotAction, Settings as AppSettings, ShortcutAction, Snapshot
 } from '../../shared/contract'
 import { messageOf, useApp } from './store'
 import { CheckBox, ErrorNotice, Heading, Select, Spinner } from './ui'
 import { DeviceSelect } from './audio/DeviceSelect'
 import { captureGlobalShortcut, captureShortcut, deleteKeyLabel, formatShortcut } from './keyboard'
+
+const reasoningLabels: Record<ReasoningPreference, string> = {
+  auto: 'Auto (fastest, a little more for design and code)',
+  fastest: 'Fastest',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  default: 'Model default'
+}
 
 const shortcutLabels: Record<ShortcutAction, string> = {
   answerFromTranscript: 'Answer from transcript',
@@ -312,6 +321,15 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
                 <option value="" disabled>Choose a model</option>
                 {openAI.models.map((model) => <option key={model}>{model}</option>)}
               </Select>
+            </label>
+          )}
+          {openAI.status === 'connected' && (
+            <label>Reasoning effort
+              <Select value={draft.reasoningEffort} disabled={!!busy}
+                onChange={(event) => changeSetting('reasoningEffort', event.target.value as ReasoningPreference)}>
+                {Object.entries(reasoningLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+              <small>Applies to GPT-5 and o-series models. Lower effort starts answers sooner; higher effort thinks longer first.</small>
             </label>
           )}
           {(openAI.status === 'connected' || openAI.status === 'failed') && (

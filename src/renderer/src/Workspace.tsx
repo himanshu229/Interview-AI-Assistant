@@ -5,11 +5,13 @@ import { maxQuestionLength, shortcutActions } from '../../shared/contract'
 import type { AudioTranscript, ShortcutAction, Snapshot, TranscriptionDelta } from '../../shared/contract'
 import { AudioControls } from './audio/AudioControls'
 import { matchesShortcut } from './keyboard'
+import { answerLatency } from './latency'
 import { messageOf, useApp } from './store'
 import { buildTranscriptQuestion } from './transcript'
 import { ErrorNotice, IconButton, Spinner } from './ui'
 
-const Answer = lazy(() => import('./Answer'))
+const loadAnswer = () => import('./Answer')
+const Answer = lazy(loadAnswer)
 
 function transcriptSource(source: AudioTranscript['source']) {
   return source === 'microphone' ? 'Microphone' : 'System Audio'
@@ -99,11 +101,15 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
         : 'No transcription model is available. Check your OpenAI project access.'
 
   useEffect(() => {
+    // Load the Markdown renderer now so the first answer is not delayed by it.
+    void loadAnswer()
     const unsubscribeAnswer = window.desktop.onDelta((delta) => {
       if (requestId.current !== delta.requestId) return
+      answerLatency.delta(delta.requestId)
       stream.current += delta.text
       if (frame.current === null) {
         frame.current = requestAnimationFrame(() => {
+          answerLatency.flush(requestId.current)
           setResponse(stream.current)
           frame.current = null
         })
@@ -127,6 +133,10 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
     }
   }, [])
 
+  useLayoutEffect(() => {
+    answerLatency.rendered(requestId.current, !!output.current?.querySelector('.markdown')?.textContent)
+  }, [response])
+
   useEffect(() => {
     if (!settingsOpen) input.current?.focus()
   }, [settingsOpen])
@@ -141,11 +151,15 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
     stream.current = ''
     setResponse('')
     setRequestKind(kind)
+    answerLatency.start(id, kind)
+    let outcome = 'ok'
     try {
       await perform(id)
     } catch (error) {
+      outcome = 'error'
       if (pendingRequestId.current === id) setError(messageOf(error))
     } finally {
+      answerLatency.finish(id, outcome)
       if (pendingRequestId.current === id) {
         pendingRequestId.current = ''
         setRequestKind(null)
@@ -307,11 +321,13 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
       <section className="panel response-panel">
         <div className="response-body" ref={output} tabIndex={0} aria-label="Assistant response" aria-busy={answering}>
           {error && <ErrorNotice message={error} dismiss={() => setError('')} />}
-          {response && requestKind === 'screenshot' && (
-            <div className="response-status" role="status"><Spinner />Analyzing screenshot...</div>
+          {response && answering && (
+            <div className="response-status" role="status">
+              <Spinner />{requestKind === 'screenshot' ? 'Analyzing screenshot...' : 'Generating...'}
+            </div>
           )}
           {response ? (
-            <Suspense fallback={<Spinner />}><Answer text={response} /></Suspense>
+            <Suspense fallback={<Spinner />}><Answer text={response} streaming={answering} /></Suspense>
           ) : answering ? (
             <div className="response-progress" role="status">
               <Spinner />{requestKind === 'screenshot' ? 'Analyzing screenshot...' : 'Thinking...'}
