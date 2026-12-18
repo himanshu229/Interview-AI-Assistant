@@ -170,14 +170,29 @@ export function attachDesktop(
     if (!session) stopSessionWork()
     if (trusted()) contents.send('sessionChanged', session)
   })
-  if (process.platform === 'darwin') {
-    contents.on('before-input-event', (_event, input) => {
+  contents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && !input.isComposing && sessions.current() &&
+        !settingsOpen && !captureController && trusted()) {
+      const accelerator = [
+        ...(input.meta ? ['Command'] : []), ...(input.control ? ['Control'] : []),
+        ...(input.shift ? ['Shift'] : []), ...(input.alt ? ['Alt'] : []),
+        input.key.replace(/^Arrow/, '').toUpperCase()
+      ].join('+').toUpperCase()
+      // Take Delete away from the focused editor when it is the Clear transcript binding.
+      if (toAccelerators(preferences.settings.shortcuts.clearTranscript)
+        .some((binding) => binding.toUpperCase() === accelerator)) {
+        event.preventDefault()
+        if (!input.isAutoRepeat) contents.send('shortcutEvent', 'clearTranscript')
+        return
+      }
+    }
+    if (process.platform === 'darwin') {
       // Let the workspace handle Cmd+C without overriding Chromium's normal text copy (only for a saved plain Cmd+C).
       contents.setIgnoreMenuShortcuts(Boolean(sessions.current()) && !settingsOpen &&
         ['mod+c', 'cmd+c'].includes(preferences.settings.shortcuts.focusChat) &&
         input.meta && !input.control && !input.shift && !input.alt && input.key.toLowerCase() === 'c')
-    })
-  }
+    }
+  })
   contents.on('did-start-loading', () => {
     stopSessionWork()
     const settingsWereOpen = settingsOpen

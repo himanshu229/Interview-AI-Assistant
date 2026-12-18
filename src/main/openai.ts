@@ -271,6 +271,53 @@ export async function answer(
   })
 }
 
+function stripNonLatinSpeech(text: string) {
+  return text.replace(/[^\p{Script_Extensions=Latin}\p{Script=Common}]+|[।॥]/gu, ' ')
+}
+
+// Common romanized Hindi words; words that are also everyday English (to, the, main, is, hi) are excluded.
+const romanizedHindiWords = new Set([
+  'aap', 'aapka', 'aapko', 'ab', 'abhi', 'acha', 'achha', 'accha', 'achcha', 'agar', 'apna', 'apne', 'aur', 'baad',
+  'baar', 'bahut', 'bas', 'bata', 'batao', 'bhai', 'bhi', 'bol', 'bola', 'bolo', 'bolna', 'bohot',
+  'chahiye', 'chal', 'chalo', 'chhutti', 'chutti', 'dekh', 'dekho', 'dikh', 'diya', 'ek', 'fir', 'gaya', 'gayi',
+  'haan', 'haa', 'hai', 'hain', 'hamara', 'ho', 'hoga', 'hogaya', 'hota', 'hoti', 'hum', 'isko', 'jab', 'ji', 'ka',
+  'kab', 'kaha', 'kahan', 'kaise', 'kaisa', 'kaam', 'kar', 'karke', 'karna', 'karo', 'karte', 'ke', 'ki', 'kis',
+  'kisi', 'ko', 'koi', 'kuch', 'kya', 'kyu', 'kyun', 'kyon', 'kyunki', 'le', 'lekin', 'liya', 'matlab', 'mein',
+  'mera', 'meri', 'mere', 'mujhe', 'na', 'nahi', 'nahin', 'nhi', 'pata', 'pe', 'phir', 'raha', 'rahe', 'rahi',
+  'sab', 'sahi', 'samajh', 'tab', 'tera', 'tha', 'theek', 'thi', 'thik', 'toh', 'tum', 'tumhara', 'uska', 'usko',
+  'wala', 'wali', 'wo', 'woh', 'yaar', 'yahan', 'yeh', 'ye'
+])
+
+function isRomanizedHindi(sentence: string) {
+  const words = sentence.toLowerCase().match(/[a-z]+/g) ?? []
+  const hindiWords = words.filter((word) => romanizedHindiWords.has(word)).length
+  return hindiWords > 0 && (hindiWords / words.length >= 0.5 || (hindiWords >= 2 && hindiWords / words.length >= 0.3))
+}
+
+// Keeps English sentences only: non-Latin scripts are removed and sentences that read as romanized Hindi are dropped.
+function englishTranscript(text: string) {
+  return stripNonLatinSpeech(text).split(/(?<=[.!?])\s+|\n+/)
+    .map((sentence) => sentence.replace(/[ \t]+/g, ' ').trim())
+    .filter((sentence) => /[\p{Script=Latin}0-9]/u.test(sentence) && !isRomanizedHindi(sentence))
+    .join(' ')
+}
+
+// Streamed deltas are held until a sentence ends so each sentence can be checked before it is shown.
+function englishDeltaStream(onText: (text: string) => void) {
+  let pendingText = ''
+  return (delta: string) => {
+    pendingText += delta
+    const sentenceEnd = Math.max(-1, ...[...pendingText.matchAll(/[.!?]\s+/g)].map((match) => match.index))
+    if (sentenceEnd < 0) return
+    const completed = pendingText.slice(0, sentenceEnd + 1)
+    pendingText = pendingText.slice(sentenceEnd + 1)
+    const english = englishTranscript(completed)
+    if (english) onText(`${english} `)
+  }
+}
+
+const englishOnlyPrompt = 'Transcribe spoken English only. Omit Hindi or other non-English speech; do not translate or transliterate it.'
+
 export async function transcribe(
   apiKey: string, audio: ArrayBuffer, model: string, signal: AbortSignal, onText: (text: string) => void
 ) {
@@ -280,23 +327,26 @@ export async function transcribe(
       const transcription = await client.audio.transcriptions.create({
         file, model, language: 'en', response_format: 'json'
       }, { signal })
-      return transcription.text.trim()
+      return englishTranscript(transcription.text)
     }
 
-    const stream = await client.audio.transcriptions.create({ file, model, language: 'en', stream: true }, { signal })
+    const stream = await client.audio.transcriptions.create({
+      file, model, language: 'en', stream: true, prompt: englishOnlyPrompt
+    }, { signal })
+    const sendEnglish = englishDeltaStream(onText)
     let completedText = ''
     let completed = false
     for await (const event of stream) {
       signal.throwIfAborted()
       if (event.type === 'transcript.text.delta') {
         attempt.streamedText = true
-        onText(event.delta)
+        sendEnglish(event.delta)
       } else if (event.type === 'transcript.text.done') {
         completedText = event.text
         completed = true
       }
     }
     if (!completed) throw new UserError('The transcription stream was interrupted. Try again.')
-    return completedText.trim()
+    return englishTranscript(completedText)
   })
 }

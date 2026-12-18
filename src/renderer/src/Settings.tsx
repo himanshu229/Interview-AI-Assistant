@@ -140,7 +140,9 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
       if (!['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) {
         setError(action === 'clearTranscript'
           ? 'Use Ctrl/Cmd+Delete or add Shift or Alt with a letter, Enter, Delete, Up, or Down.'
-          : 'Use Ctrl/Cmd with Shift or Alt plus a letter, Enter, Delete, Up, or Down.')
+          : action === 'answerFromTranscript'
+            ? 'Use Ctrl/Cmd+Enter or add Shift or Alt with a letter, Enter, Delete, Up, or Down.'
+            : 'Use Ctrl/Cmd with Shift or Alt plus a letter, Enter, Delete, Up, or Down.')
       }
       return
     }

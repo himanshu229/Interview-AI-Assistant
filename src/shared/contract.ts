@@ -13,7 +13,7 @@ export type ShortcutAction = (typeof shortcutActions)[number]
 export type KeyboardShortcuts = Record<ShortcutAction, string>
 // Most workspace shortcuts use Shift to avoid taking over common editing keys.
 export const defaultShortcuts: KeyboardShortcuts = {
-  answerFromTranscript: 'mod+shift+enter',
+  answerFromTranscript: 'mod+enter',
   clearTranscript: 'mod+delete',
   clearQuestion: 'mod+shift+d',
   focusChat: 'mod+shift+c',
@@ -24,6 +24,7 @@ export const defaultShortcuts: KeyboardShortcuts = {
 
 export function isGlobalShortcut(action: ShortcutAction, shortcut: string) {
   if (action === 'clearTranscript' && /^(mod|ctrl|cmd)\+delete$/.test(shortcut)) return true
+  if (action === 'answerFromTranscript' && /^(mod|ctrl|cmd)\+enter$/.test(shortcut)) return true
   const modifiers = shortcut.split('+').slice(1, -1)
   return modifiers.includes('shift') || modifiers.includes('alt')
 }

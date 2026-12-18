@@ -9,7 +9,7 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 - Save the company, position, job description, and instructions. In Setup, choose a response style, Short/Balanced/Detailed length, and whether to use conversational language. Scenario answers use STAR; code and explanations are included when requested.
 - Start an unlimited session with a live elapsed-time clock; end it from the header.
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
-- Capture microphone and supported system audio independently. Both use English transcription. The live transcript stays on one line and follows the newest words as they arrive. Click a finished phrase to add it to the question, or request an answer from the recent transcript.
+- Capture microphone and supported system audio independently. Both transcribe English only; Hindi speech, in Devanagari or romanized, is filtered out. The live transcript stays on one line and follows the newest words as they arrive. Click a finished phrase to add it to the question, or request an answer from the recent transcript.
 - Configure the microphone device and transcription model in Settings. Connect to OpenAI, load available models on launch, and adjust screen opacity.
 - Use a fixed 520 × 480 always-on-top window on macOS and Windows. Snap it to one of nine positions, or hide it and bring it back with the floating restore icon.
 - During a session, analyze the display under the pointer or drag to select an area. The pointer stays a normal arrow; press Escape or right-click to cancel. A vision-capable model streams the answer into the existing response panel. Screenshots are captured only on demand and aren't saved to disk.
@@ -30,7 +30,7 @@ Except for Enter in the question field, these shortcuts are registered system-wi
 | Clear the response | Ctrl/Cmd+Shift+Delete |
 | Clear the transcript | Ctrl/Cmd+Delete |
 | Scroll the response up or down | Ctrl/Cmd+Shift+Up or Down |
-| Answer from the recent transcript | Ctrl/Cmd+Shift+Enter |
+| Answer from the recent transcript | Ctrl/Cmd+Enter |
 
 ## Install and run from source
 

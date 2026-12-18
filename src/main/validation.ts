@@ -86,15 +86,15 @@ export const settingsSchema = settingsFields.refine(({ shortcuts, screenshotShor
     shortcutActions.slice(index + 1).every((other) => !shortcutsOverlap(shortcuts[action], shortcuts[other]))),
     'Each keyboard shortcut must be unique.')
   .refine(({ shortcuts }) => shortcutActions.every((action) => isGlobalShortcut(action, shortcuts[action])),
-    'Use Ctrl or Cmd with Shift or Alt, or Ctrl/Cmd+Delete for Clear transcript.')
+    'Use Ctrl or Cmd with Shift or Alt, Ctrl/Cmd+Delete for Clear transcript, or Ctrl/Cmd+Enter for Answer from transcript.')
   .refine(({ shortcuts }) => Object.values(shortcuts).every((shortcut) => !shortcutsOverlap(shortcut, hideShortcut)),
     'Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
 export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
-export const shortcutVersion = 3
+export const shortcutVersion = 4
 
 export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   config: z.union([configSchema, legacyConfigSchema]).nullable(),
-  shortcutVersion: z.union([z.literal(1), z.literal(2), z.literal(shortcutVersion)]).optional(),
+  shortcutVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(shortcutVersion)]).optional(),
   settings: settingsFields.extend({
     shortcuts: shortcutsSchema.extend({
       scrollResponseUp: shortcutSchema.default(defaultShortcuts.scrollResponseUp),
@@ -131,7 +131,7 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
     shortcutActions.every((other) => other === action || other === moving ||
       !shortcutsOverlap(defaultShortcuts[action], updatedShortcuts[other])) &&
     screenshotActions.every((other) => !shortcutsOverlap(defaultShortcuts[action], updatedScreenshotShortcuts[other]))
-  if ((savedShortcutVersion ?? 0) < shortcutVersion) {
+  if ((savedShortcutVersion ?? 0) < 3) {
     // Move the old defaults together so Clear transcript can take the old Clear response binding.
     const responseUsesPlainDelete = updatedShortcuts.clearResponse === 'mod+delete'
     const moveResponse = responseUsesPlainDelete && canReplace('clearResponse', 'clearTranscript')
@@ -149,6 +149,10 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
         updatedShortcuts[action] = defaultShortcuts[action]
       }
     }
+  }
+  if ((savedShortcutVersion ?? 0) < 4 && updatedShortcuts.answerFromTranscript === 'mod+shift+enter' &&
+      canReplace('answerFromTranscript')) {
+    updatedShortcuts.answerFromTranscript = defaultShortcuts.answerFromTranscript
   }
   let sessionConfig: SessionConfig | null = config && 'responseLength' in config ? config : null
   if (config && 'formats' in config) {
