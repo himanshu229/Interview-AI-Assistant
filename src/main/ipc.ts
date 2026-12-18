@@ -3,7 +3,7 @@ import type { BrowserWindow, NativeImage, WebPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { z } from 'zod'
-import { isGlobalShortcut, screenshotActions, shortcutActions } from '../shared/contract'
+import { appName, isGlobalShortcut, screenshotActions, shortcutActions } from '../shared/contract'
 import type {
   Commands, GlobalShortcutAction, KeyboardShortcuts, OpenAIConnection, Preferences, Reply, ScreenshotAction,
   ScreenshotEvent, ScreenshotShortcuts, ShortcutAction
@@ -22,15 +22,12 @@ import {
 // Unclaimed captures are dropped quickly so screenshots never linger in memory.
 const screenshotClaimMs = 30_000
 const accessProbeMs = 15_000
-// These shortcuts move the caret into the question field, so they need keyboard focus as well as a visible window.
-const typingShortcuts = new Set<ShortcutAction>(['focusChat', 'clearQuestion'])
 
 export interface CaptureWindows {
   overlayPreferences: WebPreferences
   // Shows the main window without taking focus from the app the user is working in.
   reveal: () => void
-  // Brings the main window forward like the hide/show shortcut; `keyboard` also gives it typing focus.
-  bringForward: (keyboard: boolean) => void
+  bringForward: () => void
   // Hides assistant windows. `tookFocus` means the selection overlay activated this app.
   hide: () => { undo: (tookFocus: boolean) => void; reveal: (tookFocus: boolean) => void }
 }
@@ -129,7 +126,7 @@ export function attachDesktop(
       ? await systemPreferences.askForMediaAccess('microphone')
       : !['denied', 'restricted'].includes(systemPreferences.getMediaAccessStatus('microphone'))
     if (!allowed) {
-      throw new UserError('Microphone access is off. Allow AI Interview Assistant in ' + (process.platform === 'darwin'
+      throw new UserError(`Microphone access is off. Allow ${appName} in ` + (process.platform === 'darwin'
         ? 'System Settings > Privacy & Security > Microphone' : 'Settings > Privacy & security > Microphone') +
         ', then start again.')
     }
@@ -294,7 +291,7 @@ export function attachDesktop(
   // A workspace shortcut from any app brings the window forward first, as the hide/show shortcut does.
   function runWorkspaceShortcut(action: ShortcutAction) {
     if (!trusted() || settingsOpen || captureController) return
-    captureWindows.bringForward(typingShortcuts.has(action))
+    captureWindows.bringForward()
     contents.send('shortcutEvent', action)
   }
 
@@ -305,7 +302,7 @@ export function attachDesktop(
       ...screenshotActions.map((action): [GlobalShortcutAction, string, () => void] =>
         [action, screenshotShortcuts[action], () => void captureScreenshot(action)]),
       // Plain Ctrl/Cmd bindings left by an old release stay app-only so copy and editing keep working elsewhere.
-      ...shortcutActions.filter((action) => isGlobalShortcut(shortcuts[action]))
+      ...shortcutActions.filter((action) => isGlobalShortcut(action, shortcuts[action]))
         .map((action): [GlobalShortcutAction, string, () => void] =>
           [action, shortcuts[action], () => runWorkspaceShortcut(action)])
     ]

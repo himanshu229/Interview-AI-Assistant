@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { appName } from '../../shared/contract'
 import type { Desktop, Snapshot } from '../../shared/contract'
 
 declare global {
@@ -45,7 +46,7 @@ export const useApp = create<AppState>((set) => ({
 export function connectDesktop() {
   const { update, report } = useApp.getState()
   if (!window.desktop) {
-    report(new Error('Desktop services are unavailable. Launch AI Interview Assistant using Electron.'))
+    report(new Error(`Desktop services are unavailable. Launch ${appName} using Electron.`))
     return
   }
   const unsubscribeSession = window.desktop.onSession((session) => {

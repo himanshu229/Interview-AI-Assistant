@@ -1,0 +1,104 @@
+name: Sign Windows release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  build-sign-release:
+    if: startsWith(github.event.release.tag_name, 'v') && vars.WINDOWS_SIGNING_ENABLED == 'true'
+    runs-on: windows-2025
+    environment: windows-signing
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify release tag matches package version
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Release tag $env:GITHUB_REF_NAME must match package version v$version."
+          }
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $productName = node -p "require('./package.json').productName"
+          "APP_PRODUCT_NAME=$productName" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Sign in to Azure with GitHub OIDC
+        uses: Azure/login@935127ca5bb3c4b02c9c2c10060028383878f33f # v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build Windows application
+        run: |
+          npm run build
+          npx electron-builder --win dir --x64 --publish never
+
+      - name: Sign application binaries
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\release\win-unpacked
+          files-folder-filter: exe,dll
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Package signed application
+        run: npx electron-builder --win nsis --x64 --prepackaged "release/win-unpacked" --publish never
+
+      - name: Sign installer
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\release\${{ env.APP_PRODUCT_NAME }} Setup ${{ env.APP_VERSION }}.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Verify signatures
+        shell: pwsh
+        run: |
+          $targets = @(
+            "release/win-unpacked/$env:APP_PRODUCT_NAME.exe",
+            "release/$env:APP_PRODUCT_NAME Setup $env:APP_VERSION.exe"
+          )
+          foreach ($target in $targets) {
+            $signature = Get-AuthenticodeSignature -FilePath $target
+            if ($signature.Status -ne 'Valid') {
+              throw "Authenticode signature is not valid for $target (status: $($signature.Status))."
+            }
+            Write-Host "$target signed by $($signature.SignerCertificate.Subject)"
+          }
+
+      - name: Upload signed installer to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $installer = "release/$env:APP_PRODUCT_NAME Setup $env:APP_VERSION.exe"
+          gh release upload $env:GITHUB_REF_NAME $installer --clobber

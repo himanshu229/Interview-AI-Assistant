@@ -15,7 +15,9 @@ const shortcutLabels: Record<ShortcutAction, string> = {
   clearTranscript: 'Clear transcript',
   clearQuestion: 'Clear question',
   focusChat: 'Focus question field',
-  clearResponse: 'Clear response'
+  clearResponse: 'Clear response',
+  scrollResponseUp: 'Scroll response up',
+  scrollResponseDown: 'Scroll response down'
 }
 
 const screenshotLabels: Record<ScreenshotAction, string> = {
@@ -133,10 +135,12 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
       setError('')
       return
     }
-    const shortcut = captureShortcut(event.nativeEvent)
+    const shortcut = captureShortcut(event.nativeEvent, action)
     if (!shortcut) {
       if (!['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) {
-        setError('Use Ctrl/Cmd with Shift or Alt plus a letter, Enter, or Delete.')
+        setError(action === 'clearTranscript'
+          ? 'Use Ctrl/Cmd+Delete or add Shift or Alt with a letter, Enter, Delete, Up, or Down.'
+          : 'Use Ctrl/Cmd with Shift or Alt plus a letter, Enter, Delete, Up, or Down.')
       }
       return
     }
@@ -218,6 +222,7 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
         </section>
         <section className="panel settings-panel shortcuts">
           <Heading icon={Keyboard}>Keyboard shortcuts</Heading>
+          <div className="shortcut-row">Submit question <kbd>Enter</kbd></div>
           {shortcutActions.map((shortcutAction) => (
             <ShortcutButton key={shortcutAction} label={shortcutLabels[shortcutAction]}
               shortcut={draft.shortcuts[shortcutAction]} recording={recordingShortcut === shortcutAction}

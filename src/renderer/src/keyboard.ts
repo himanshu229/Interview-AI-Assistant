@@ -1,8 +1,19 @@
+import { isGlobalShortcut } from '../../shared/contract'
+import type { ShortcutAction } from '../../shared/contract'
+
+const isMac = /Mac/.test(navigator.userAgent)
+
+function workspaceKey(event: KeyboardEvent) {
+  const key = event.key.toLowerCase()
+  if (key === 'backspace' && (isMac || event.shiftKey || event.altKey)) return 'delete'
+  return key.replace(/^arrow(?=up$|down$)/, '')
+}
+
 export function matchesShortcut(event: KeyboardEvent, shortcut: string) {
   const parts = shortcut.toLowerCase().split('+')
   const key = parts.at(-1)
   const modifier = parts[0]
-  const pressedKey = event.key.toLowerCase() === 'backspace' ? 'delete' : event.key.toLowerCase()
+  const pressedKey = workspaceKey(event)
   const commandPressed = event.ctrlKey || event.metaKey
 
   if (key !== pressedKey || event.shiftKey !== parts.includes('shift') || event.altKey !== parts.includes('alt')) {
@@ -14,12 +25,12 @@ export function matchesShortcut(event: KeyboardEvent, shortcut: string) {
   return false
 }
 
-export function captureShortcut(event: KeyboardEvent) {
-  // Shift or Alt is required because these shortcuts are registered system-wide.
-  if (!(event.ctrlKey || event.metaKey) || !(event.shiftKey || event.altKey)) return ''
-  const key = event.key.toLowerCase() === 'backspace' ? 'delete' : event.key.toLowerCase()
-  if (!/^(?:enter|delete|[a-z])$/.test(key)) return ''
-  return ['mod', ...(event.shiftKey ? ['shift'] : []), ...(event.altKey ? ['alt'] : []), key].join('+')
+export function captureShortcut(event: KeyboardEvent, action: ShortcutAction) {
+  if (!(event.ctrlKey || event.metaKey)) return ''
+  const key = workspaceKey(event)
+  if (!/^(?:enter|delete|up|down|[a-z])$/.test(key)) return ''
+  const shortcut = ['mod', ...(event.shiftKey ? ['shift'] : []), ...(event.altKey ? ['alt'] : []), key].join('+')
+  return isGlobalShortcut(action, shortcut) ? shortcut : ''
 }
 
 export function formatShortcut(shortcut: string) {
@@ -32,8 +43,6 @@ export function formatShortcut(shortcut: string) {
     return part === 'delete' ? 'Delete' : part[0]?.toUpperCase() + part.slice(1)
   }).join('+')
 }
-
-const isMac = /Mac/.test(navigator.userAgent)
 
 // Global shortcuts keep the exact modifier pressed so macOS Ctrl and Cmd combinations stay distinct.
 export function captureGlobalShortcut(event: KeyboardEvent) {

@@ -1,9 +1,10 @@
+import { appName } from '../../../shared/contract'
 import { messageOf } from '../store'
 
 const isMac = /Mac/.test(navigator.userAgent)
 
 const accessMessage = isMac
-  ? 'System audio access is off. Allow AI Interview Assistant in System Settings > Privacy & Security > ' +
+  ? `System audio access is off. Allow ${appName} in System Settings > Privacy & Security > ` +
     'Screen & System Audio Recording > System Audio Recording Only, then start again.'
   : 'System audio could not be captured. Check that an audio output device is available, then start again.'
 
@@ -30,7 +31,7 @@ export async function probeMicrophone() {
     if (error instanceof DOMException) {
       if (error.name === 'NotFoundError') throw new Error('No microphone was found. Connect one, then start again.')
       if (['NotAllowedError', 'PermissionDeniedError', 'NotReadableError'].includes(error.name)) {
-        throw new Error(`The microphone could not be opened. Allow AI Interview Assistant in ${microphoneSettings} ` +
+        throw new Error(`The microphone could not be opened. Allow ${appName} in ${microphoneSettings} ` +
           'and close other apps using it, then start again.')
       }
     }
@@ -38,7 +39,7 @@ export async function probeMicrophone() {
   }
   const live = stream.getAudioTracks().some((track) => track.readyState === 'live')
   stream.getTracks().forEach((track) => track.stop())
-  if (!live) throw new Error(`Microphone access is off. Allow AI Interview Assistant in ${microphoneSettings}, then start again.`)
+  if (!live) throw new Error(`Microphone access is off. Allow ${appName} in ${microphoneSettings}, then start again.`)
 }
 
 // The main process chooses the screen and loopback audio, so this opens without a picker.

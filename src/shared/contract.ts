@@ -1,22 +1,29 @@
+import packageMetadata from '../../package.json' with { type: 'json' }
+
+export const appName = packageMetadata.productName
+
 export const responseLengths = ['Short', 'Balanced', 'Detailed'] as const
 export const styles = ['Bullet points', 'Script + bullets', 'Full script'] as const
 export const shortcutActions = [
-  'answerFromTranscript', 'clearTranscript', 'clearQuestion', 'focusChat', 'clearResponse'
+  'answerFromTranscript', 'clearTranscript', 'clearQuestion', 'focusChat', 'clearResponse',
+  'scrollResponseUp', 'scrollResponseDown'
 ] as const
 export type ShortcutAction = (typeof shortcutActions)[number]
 
 export type KeyboardShortcuts = Record<ShortcutAction, string>
-// Workspace shortcuts are system-wide too, so defaults use Shift and leave Ctrl/Cmd+C, D and Delete to other apps.
+// Most workspace shortcuts use Shift to avoid taking over common editing keys.
 export const defaultShortcuts: KeyboardShortcuts = {
   answerFromTranscript: 'mod+shift+enter',
-  clearTranscript: 'mod+shift+k',
+  clearTranscript: 'mod+delete',
   clearQuestion: 'mod+shift+d',
   focusChat: 'mod+shift+c',
-  clearResponse: 'mod+shift+x'
+  clearResponse: 'mod+shift+delete',
+  scrollResponseUp: 'mod+shift+up',
+  scrollResponseDown: 'mod+shift+down'
 }
 
-// A system-wide shortcut needs Shift or Alt so it never replaces plain Ctrl/Cmd editing keys in other apps.
-export function isGlobalShortcut(shortcut: string) {
+export function isGlobalShortcut(action: ShortcutAction, shortcut: string) {
+  if (action === 'clearTranscript' && /^(mod|ctrl|cmd)\+delete$/.test(shortcut)) return true
   const modifiers = shortcut.split('+').slice(1, -1)
   return modifiers.includes('shift') || modifiers.includes('alt')
 }

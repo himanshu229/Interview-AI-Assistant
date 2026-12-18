@@ -1,6 +1,6 @@
 import { app, safeStorage } from 'electron'
 import { execFile } from 'node:child_process'
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { defaultScreenshotShortcuts, defaultShortcuts, defaultWindowOpacity } from '../shared/contract'
@@ -12,6 +12,18 @@ const legacyKeyPath = () => join(app.getPath('userData'), 'openai.bin')
 const keyPath = () => process.platform === 'darwin'
   ? join(app.getPath('userData'), 'openai-enclave.bin') : legacyKeyPath()
 const run = promisify(execFile)
+
+export function useExistingProfile() {
+  // Keep the original Chromium profile and encrypted storage together on upgrade.
+  const appData = app.getPath('appData')
+  for (const previousName of ['AI Interview Assistant', 'Nexora AI']) {
+    const previousProfile = join(appData, previousName)
+    if (statSync(previousProfile, { throwIfNoEntry: false })?.isDirectory()) {
+      app.setPath('userData', previousProfile)
+      break
+    }
+  }
+}
 
 function writeAtomic(path: string, contents: string | Buffer) {
   const pending = `${path}.new`

@@ -8,6 +8,7 @@ import { Workspace } from './Workspace'
 import { Settings } from './Settings'
 import { SelectionOverlay } from './SelectionOverlay'
 import logo from '../../../build/icon.svg'
+import { appName } from '../../shared/contract'
 import type { Session } from '../../shared/contract'
 import './styles.css'
 
@@ -43,8 +44,8 @@ function TitleBar({ session, onEnd, audioSlot }: {
   return (
     <header className="title-bar">
       <div className="brand">
-        <img src={logo} alt={session ? 'AI Interview Assistant' : ''} width="22" height="22" />
-        {!session && 'AI Interview Assistant'}
+        <img src={logo} alt={session ? appName : ''} width="22" height="22" />
+        {!session && `${appName} AI`}
       </div>
       <div className="title-bar-actions">
         {session && (
@@ -131,8 +132,8 @@ if (view === 'selection') {
   document.documentElement.classList.add('restore-view')
   createRoot(root).render(
     <div className="restore-marker">
-      <button type="button" aria-label="Restore AI Interview Assistant"
-        title="Restore AI Interview Assistant"
+      <button type="button" aria-label={`Restore ${appName}`}
+        title={`Restore ${appName}`}
         onClick={() => window.desktop.restoreWindow().catch((error) => window.alert(messageOf(error)))}>
         <img src={logo} alt="" width="34" height="34" draggable={false} />
       </button>

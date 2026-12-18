@@ -1,4 +1,4 @@
-# AI Interview Assistant
+# Nexora
 
 A standalone Electron desktop app for interview practice and interviews where assistance is permitted. Prepare the context, start a session, and submit typed questions, live transcripts, or screenshots to OpenAI. There is no separate backend or hosted UI.
 
@@ -9,14 +9,14 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 - Save the company, position, job description, and instructions. In Setup, choose a response style, Short/Balanced/Detailed length, and whether to use conversational language. Scenario answers use STAR; code and explanations are included when requested.
 - Start an unlimited session with a live elapsed-time clock; end it from the header.
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
-- Capture microphone and supported system audio independently. The live transcript stays on one line and follows the newest words as they arrive. Click a finished phrase to add it to the question, or request an answer from the recent transcript.
+- Capture microphone and supported system audio independently. Both use English transcription. The live transcript stays on one line and follows the newest words as they arrive. Click a finished phrase to add it to the question, or request an answer from the recent transcript.
 - Configure the microphone device and transcription model in Settings. Connect to OpenAI, load available models on launch, and adjust screen opacity.
 - Use a fixed 520 × 480 always-on-top window on macOS and Windows. Snap it to one of nine positions, or hide it and bring it back with the floating restore icon.
 - During a session, analyze the display under the pointer or drag to select an area. The pointer stays a normal arrow; press Escape or right-click to cancel. A vision-capable model streams the answer into the existing response panel. Screenshots are captured only on demand and aren't saved to disk.
 
 ## Default keyboard shortcuts
 
-These shortcuts are registered system-wide so they can work while another app is focused. Change the workspace and screenshot bindings in **Settings → Keyboard shortcuts**. Saved custom bindings may differ, and the OS can reserve some combinations.
+Except for Enter in the question field, these shortcuts are registered system-wide. Change the workspace and screenshot bindings in **Settings → Keyboard shortcuts**. Saved custom bindings may differ, and the OS can reserve some combinations.
 
 | Action | Shortcut |
 | --- | --- |
@@ -26,11 +26,15 @@ These shortcuts are registered system-wide so they can work while another app is
 | Analyze a selected area | Ctrl/Cmd+Shift+/ |
 | Focus the question field | Ctrl/Cmd+Shift+C |
 | Clear the question | Ctrl/Cmd+Shift+D |
-| Clear the response | Ctrl/Cmd+Shift+X |
-| Clear the transcript | Ctrl/Cmd+Shift+K |
+| Submit the question | Enter (question field only) |
+| Clear the response | Ctrl/Cmd+Shift+Delete |
+| Clear the transcript | Ctrl/Cmd+Delete |
+| Scroll the response up or down | Ctrl/Cmd+Shift+Up or Down |
 | Answer from the recent transcript | Ctrl/Cmd+Shift+Enter |
 
 ## Install and run from source
+
+For a prebuilt Windows or macOS installer, see [GitHub Releases](https://github.com/himanshu229/Interview-AI-Assistant/releases).
 
 Use Node.js **24** and npm. From this folder:
 
@@ -62,6 +66,10 @@ In **Settings**, paste your key into the password field and select **Connect**. 
 | `npm run dist:win` | Build a Windows x64 NSIS installer |
 
 Installers go into `release/`. Installed applications include Electron's runtime; end users do not install Node.js or start a server.
+
+## Windows release signing
+
+GitHub releases can automatically build, sign, verify and upload the Windows x64 installer using Microsoft Artifact Signing. This is opt-in. See [SETUP.md](./SETUP.md) for the GitHub environment, Azure OIDC trust and repository variable required to enable it. macOS signing and notarization are separate.
 
 ## Stack and privacy
 

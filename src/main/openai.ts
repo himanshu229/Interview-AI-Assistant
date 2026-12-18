@@ -278,12 +278,12 @@ export async function transcribe(
     const file = new File([audio], 'question.webm', { type: 'audio/webm' })
     if (model === 'whisper-1') {
       const transcription = await client.audio.transcriptions.create({
-        file, model, response_format: 'json'
+        file, model, language: 'en', response_format: 'json'
       }, { signal })
       return transcription.text.trim()
     }
 
-    const stream = await client.audio.transcriptions.create({ file, model, stream: true }, { signal })
+    const stream = await client.audio.transcriptions.create({ file, model, language: 'en', stream: true }, { signal })
     let completedText = ''
     let completed = false
     for await (const event of stream) {

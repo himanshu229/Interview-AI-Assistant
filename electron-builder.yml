@@ -1,5 +1,4 @@
 appId: com.aiinterview.assistant
-productName: AI Interview Assistant
 directories:
   output: release
 files:

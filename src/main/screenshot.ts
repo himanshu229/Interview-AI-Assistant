@@ -1,5 +1,6 @@
 import { BrowserWindow, desktopCapturer, globalShortcut, ipcMain, screen, systemPreferences } from 'electron'
 import type { Display, NativeImage, WebPreferences } from 'electron'
+import { appName } from '../shared/contract'
 import type { SelectionRect } from '../shared/contract'
 import { selectionSchema, UserError } from './validation'
 
@@ -11,7 +12,7 @@ export const minSelectionSize = 8
 // Give the OS compositor time to remove hidden assistant windows from the next frame.
 export const hideSettleMs = process.platform === 'win32' ? 250 : 150
 
-export const screenPermissionMessage = 'Screen Recording permission is off. Allow AI Interview Assistant in System Settings > ' +
+export const screenPermissionMessage = `Screen Recording permission is off. Allow ${appName} in System Settings > ` +
   'Privacy & Security > Screen & System Audio Recording, then restart the app.'
 
 const acceleratorParts: Record<string, string> = {
@@ -25,8 +26,10 @@ export function toAccelerator(shortcut: string) {
 // `mod` means Cmd or Ctrl on macOS (as the hide shortcut does), so both system-wide variants are registered.
 export function toAccelerators(shortcut: string) {
   const accelerator = toAccelerator(shortcut)
-  // Recorded shortcuts store Backspace as Delete (the Mac "delete" key), so register both physical keys.
-  const keyVariants = accelerator.endsWith('+DELETE') ? [accelerator, accelerator.replace(/DELETE$/, 'Backspace')] : [accelerator]
+  // Keep the Mac "delete" key and shifted legacy bindings, but don't take over Windows Ctrl+Backspace.
+  const aliasBackspace = process.platform === 'darwin' || /\+(Shift|Alt)\+/.test(accelerator)
+  const keyVariants = aliasBackspace && accelerator.endsWith('+DELETE')
+    ? [accelerator, accelerator.replace(/DELETE$/, 'Backspace')] : [accelerator]
   return keyVariants.flatMap((variant) => {
     if (!variant.startsWith('CommandOrControl+')) return [variant]
     const keys = variant.slice('CommandOrControl+'.length)

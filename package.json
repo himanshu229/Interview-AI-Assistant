@@ -1,9 +1,9 @@
 {
   "name": "ai-interview-assistant",
-  "productName": "AI Interview Assistant",
-  "version": "1.0.0",
+  "productName": "Nexora",
+  "version": "1.0.1",
   "description": "A desktop workspace for interview questions, voice input and streamed AI answers.",
-  "author": "AI Interview Assistant",
+  "author": "Nexora",
   "private": true,
   "main": "out/main/index.js",
   "engines": {

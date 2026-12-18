@@ -4,7 +4,7 @@ import {
   legacyScreenshotShortcuts, maxInstructionsLength, maxJobDescriptionLength, maxQuestionLength, minWindowOpacity, responseLengths,
   screenshotActions, shortcutActions, shortcutsOverlap, styles
 } from '../shared/contract'
-import type { Preferences, SessionConfig } from '../shared/contract'
+import type { Preferences, SessionConfig, ShortcutAction } from '../shared/contract'
 
 export class UserError extends Error {}
 
@@ -38,15 +38,17 @@ export const modelSchema = z.string().max(200)
   .refine((id) => textFamily.test(id) && !incompatible.test(id), 'Choose a compatible text model in Settings.')
 
 const shortcutSchema = z.string().max(40)
-  .regex(/^(?:mod|ctrl|cmd)\+(?:(?:shift|alt)\+){0,2}(?:enter|delete|backspace|[a-z])$/)
+  .regex(/^(?:mod|ctrl|cmd)\+(?:shift\+)?(?:alt\+)?(?:enter|delete|backspace|up|down|[a-z])$/)
+  .transform((shortcut) => shortcut.replace(/\+backspace$/, '+delete'))
 const shortcutsSchema = z.strictObject({
   answerFromTranscript: shortcutSchema,
   clearTranscript: shortcutSchema,
   clearQuestion: shortcutSchema,
   focusChat: shortcutSchema,
-  clearResponse: shortcutSchema
-}).refine((shortcuts) => new Set(Object.values(shortcuts)).size === shortcutActions.length,
-  'Each keyboard shortcut must be unique.')
+  clearResponse: shortcutSchema,
+  scrollResponseUp: shortcutSchema,
+  scrollResponseDown: shortcutSchema
+})
 
 // Letter shortcuts need Shift or Alt so they never replace plain Ctrl/Cmd editing keys in other apps; `/` may stand alone.
 const globalShortcutSchema = z.string().max(40)
@@ -80,19 +82,24 @@ export const settingsSchema = settingsFields.refine(({ shortcuts, screenshotShor
   screenshotActions.every((action) => Object.values(shortcuts)
     .every((shortcut) => !shortcutsOverlap(screenshotShortcuts[action], shortcut))),
 'A screenshot shortcut matches another keyboard shortcut.')
-  .refine(({ shortcuts }) => Object.values(shortcuts).every(isGlobalShortcut),
-    'Keyboard shortcuts need Ctrl or Cmd with Shift or Alt.')
+  .refine(({ shortcuts }) => shortcutActions.every((action, index) =>
+    shortcutActions.slice(index + 1).every((other) => !shortcutsOverlap(shortcuts[action], shortcuts[other]))),
+    'Each keyboard shortcut must be unique.')
+  .refine(({ shortcuts }) => shortcutActions.every((action) => isGlobalShortcut(action, shortcuts[action])),
+    'Use Ctrl or Cmd with Shift or Alt, or Ctrl/Cmd+Delete for Clear transcript.')
   .refine(({ shortcuts }) => Object.values(shortcuts).every((shortcut) => !shortcutsOverlap(shortcut, hideShortcut)),
     'Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
 export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
-// Version 2 moved workspace shortcuts to Shift combinations when they became system-wide.
-export const shortcutVersion = 2
+export const shortcutVersion = 3
 
 export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   config: z.union([configSchema, legacyConfigSchema]).nullable(),
-  shortcutVersion: z.union([z.literal(1), z.literal(shortcutVersion)]).optional(),
+  shortcutVersion: z.union([z.literal(1), z.literal(2), z.literal(shortcutVersion)]).optional(),
   settings: settingsFields.extend({
-    shortcuts: shortcutsSchema.default(defaultShortcuts),
+    shortcuts: shortcutsSchema.extend({
+      scrollResponseUp: shortcutSchema.default(defaultShortcuts.scrollResponseUp),
+      scrollResponseDown: shortcutSchema.default(defaultShortcuts.scrollResponseDown)
+    }).default(defaultShortcuts),
     screenshotShortcuts: screenshotShortcutsSchema.default(defaultScreenshotShortcuts),
     windowWidth: z.int().optional(),
     windowHeight: z.int().optional(),
@@ -120,15 +127,27 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
     screenshotShortcuts[action] === legacyScreenshotShortcuts[action])
   const updatedScreenshotShortcuts = usesLegacyScreenshotDefaults ? defaultScreenshotShortcuts : screenshotShortcuts
   const updatedShortcuts = { ...shortcuts }
-  if (savedShortcutVersion !== shortcutVersion) {
-    // Plain Ctrl/Cmd bindings would take over editing keys in other apps once registered system-wide.
+  const canReplace = (action: ShortcutAction, moving?: ShortcutAction) =>
+    shortcutActions.every((other) => other === action || other === moving ||
+      !shortcutsOverlap(defaultShortcuts[action], updatedShortcuts[other])) &&
+    screenshotActions.every((other) => !shortcutsOverlap(defaultShortcuts[action], updatedScreenshotShortcuts[other]))
+  if ((savedShortcutVersion ?? 0) < shortcutVersion) {
+    // Move the old defaults together so Clear transcript can take the old Clear response binding.
+    const responseUsesPlainDelete = updatedShortcuts.clearResponse === 'mod+delete'
+    const moveResponse = responseUsesPlainDelete && canReplace('clearResponse', 'clearTranscript')
+    if (['mod+shift+k', 'mod+shift+delete'].includes(updatedShortcuts.clearTranscript) &&
+        canReplace('clearTranscript', moveResponse ? 'clearResponse' : undefined)) {
+      updatedShortcuts.clearTranscript = defaultShortcuts.clearTranscript
+    }
+    if (['mod+shift+x', 'mod+delete'].includes(updatedShortcuts.clearResponse) && canReplace('clearResponse')) {
+      updatedShortcuts.clearResponse = defaultShortcuts.clearResponse
+    }
+  }
+  if ((savedShortcutVersion ?? 0) < 2) {
     for (const action of shortcutActions) {
-      if (isGlobalShortcut(updatedShortcuts[action])) continue
-      const replacement = defaultShortcuts[action]
-      const taken = shortcutActions.some((other) => other !== action &&
-          shortcutsOverlap(replacement, updatedShortcuts[other])) ||
-        screenshotActions.some((other) => shortcutsOverlap(replacement, updatedScreenshotShortcuts[other]))
-      if (!taken) updatedShortcuts[action] = replacement
+      if (!isGlobalShortcut(action, updatedShortcuts[action]) && canReplace(action)) {
+        updatedShortcuts[action] = defaultShortcuts[action]
+      }
     }
   }
   let sessionConfig: SessionConfig | null = config && 'responseLength' in config ? config : null

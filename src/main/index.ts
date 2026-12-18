@@ -1,8 +1,9 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { appName } from '../shared/contract'
 import { attachDesktop } from './ipc'
-import { loadPreferences } from './storage'
+import { loadPreferences, useExistingProfile } from './storage'
 import { UserError } from './validation'
 
 let mainWindow: BrowserWindow | null = null
@@ -66,7 +67,7 @@ async function launch() {
     height, minHeight: height, maxHeight: height,
     resizable: false, maximizable: false, fullscreenable: false,
     frame: false, show: false, skipTaskbar: true, backgroundColor: '#0d0e14', icon,
-    title: 'AI Interview Assistant', autoHideMenuBar: true,
+    title: appName, autoHideMenuBar: true,
     webPreferences
   })
   window.setAlwaysOnTop(true, 'floating')
@@ -87,11 +88,11 @@ async function launch() {
   attachDesktop(window, entry, preferences, {
     overlayPreferences: webPreferences,
     reveal: revealInactive,
-    bringForward(keyboard) {
+    bringForward() {
       if (window.isDestroyed()) return
       restore()
-      // macOS restore() shows without activating; typing shortcuts must also move the caret into the window.
-      if (keyboard && isMac && !window.isFocused()) {
+      // macOS restore() shows without activating; workspace shortcuts also need keyboard focus.
+      if (isMac && !window.isFocused()) {
         app.focus({ steal: true })
         window.focus()
       }
@@ -163,7 +164,7 @@ async function launch() {
   const marker = new BrowserWindow({
     width: markerSize, height: markerSize, frame: false, transparent: true, show: false,
     alwaysOnTop: true, skipTaskbar: true, resizable: false, minimizable: false, maximizable: false,
-    fullscreenable: false, closable: false, icon, title: 'Restore AI Interview Assistant',
+    fullscreenable: false, closable: false, icon, title: `Restore ${appName}`,
     webPreferences
   })
   restoreWindow = marker
@@ -230,6 +231,7 @@ async function launch() {
   }
 }
 
+useExistingProfile()
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -243,7 +245,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('will-quit', () => globalShortcut.unregisterAll())
   app.on('window-all-closed', () => app.quit())
   app.whenReady().then(launch).catch((error: unknown) => {
-    dialog.showErrorBox('Unable to start AI Interview Assistant', error instanceof UserError
+    dialog.showErrorBox(`Unable to start ${appName}`, error instanceof UserError
       ? error.message : 'Could not load the desktop application. Rebuild or reinstall it and try again.')
     app.quit()
   })

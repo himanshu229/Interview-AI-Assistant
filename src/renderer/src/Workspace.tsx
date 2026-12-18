@@ -87,7 +87,6 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
   const [error, setError] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
   const output = useRef<HTMLDivElement>(null)
-  const followOutput = useRef(true)
   const requestId = useRef('')
   const pendingRequestId = useRef('')
   const transcriptGenerationRef = useRef(0)
@@ -129,11 +128,6 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
   }, [])
 
   useEffect(() => {
-    const panel = output.current
-    if (panel && followOutput.current) panel.scrollTop = panel.scrollHeight
-  }, [response])
-
-  useEffect(() => {
     if (!settingsOpen) input.current?.focus()
   }, [settingsOpen])
 
@@ -143,7 +137,7 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
     const id = crypto.randomUUID()
     requestId.current = id
     pendingRequestId.current = id
-    followOutput.current = true
+    if (output.current) output.current.scrollTop = 0
     stream.current = ''
     setResponse('')
     setRequestKind(kind)
@@ -208,7 +202,6 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
       frame.current = null
     }
     setResponse('')
-    followOutput.current = true
   }, [])
 
   const addToQuestion = useCallback((text: string) => {
@@ -241,6 +234,14 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
         case 'clearResponse':
           clearResponse()
           return
+        case 'scrollResponseUp':
+        case 'scrollResponseDown': {
+          const panel = output.current
+          if (!panel) return
+          panel.focus({ preventScroll: true })
+          panel.scrollBy({ top: panel.clientHeight * (action === 'scrollResponseUp' ? -0.8 : 0.8) })
+          return
+        }
         case 'answerFromTranscript': {
           if (pendingRequestId.current) return
           const field = input.current
@@ -304,10 +305,7 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
         }}><Trash2 size={15} /></IconButton>
       </div>
       <section className="panel response-panel">
-        <div className="response-body" ref={output} tabIndex={0} aria-label="Assistant response" aria-busy={answering}
-          onScroll={({ currentTarget }) => {
-            followOutput.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 65
-          }}>
+        <div className="response-body" ref={output} tabIndex={0} aria-label="Assistant response" aria-busy={answering}>
           {error && <ErrorNotice message={error} dismiss={() => setError('')} />}
           {response && requestKind === 'screenshot' && (
             <div className="response-status" role="status"><Spinner />Analyzing screenshot...</div>
