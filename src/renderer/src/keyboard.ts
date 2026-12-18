@@ -2,10 +2,13 @@ import { isGlobalShortcut } from '../../shared/contract'
 import type { ShortcutAction } from '../../shared/contract'
 
 const isMac = /Mac/.test(navigator.userAgent)
+// Shortcuts save Backspace as `delete`; Windows uses only Backspace, macOS also accepts fn+delete.
+export const deleteKeyLabel = isMac ? 'Delete' : 'Backspace'
 
 function workspaceKey(event: KeyboardEvent) {
   const key = event.key.toLowerCase()
-  if (key === 'backspace' && (isMac || event.shiftKey || event.altKey)) return 'delete'
+  if (key === 'backspace') return 'delete'
+  if (key === 'delete' && !isMac) return 'forward-delete'
   return key.replace(/^arrow(?=up$|down$)/, '')
 }
 
@@ -40,7 +43,7 @@ export function formatShortcut(shortcut: string) {
     if (part === 'cmd') return 'Cmd'
     if (part === 'shift') return 'Shift'
     if (part === 'alt') return 'Alt'
-    return part === 'delete' ? 'Delete' : part[0]?.toUpperCase() + part.slice(1)
+    return part === 'delete' ? deleteKeyLabel : part[0]?.toUpperCase() + part.slice(1)
   }).join('+')
 }
 

@@ -178,7 +178,7 @@ export function attachDesktop(
         ...(input.shift ? ['Shift'] : []), ...(input.alt ? ['Alt'] : []),
         input.key.replace(/^Arrow/, '').toUpperCase()
       ].join('+').toUpperCase()
-      // Take Delete away from the focused editor when it is the Clear transcript binding.
+      // Take Backspace/Delete away from the focused editor when it is the Clear transcript binding.
       if (toAccelerators(preferences.settings.shortcuts.clearTranscript)
         .some((binding) => binding.toUpperCase() === accelerator)) {
         event.preventDefault()

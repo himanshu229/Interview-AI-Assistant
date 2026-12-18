@@ -26,10 +26,10 @@ export function toAccelerator(shortcut: string) {
 // `mod` means Cmd or Ctrl on macOS (as the hide shortcut does), so both system-wide variants are registered.
 export function toAccelerators(shortcut: string) {
   const accelerator = toAccelerator(shortcut)
-  // Keep the Mac "delete" key and shifted legacy bindings, but don't take over Windows Ctrl+Backspace.
-  const aliasBackspace = process.platform === 'darwin' || /\+(Shift|Alt)\+/.test(accelerator)
-  const keyVariants = aliasBackspace && accelerator.endsWith('+DELETE')
-    ? [accelerator, accelerator.replace(/DELETE$/, 'Backspace')] : [accelerator]
+  // The saved `delete` key is the Mac "delete" (Backspace) or fn+delete key, and Backspace on Windows.
+  const backspace = accelerator.replace(/DELETE$/, 'Backspace')
+  const keyVariants = !accelerator.endsWith('+DELETE') ? [accelerator]
+    : process.platform === 'darwin' ? [accelerator, backspace] : [backspace]
   return keyVariants.flatMap((variant) => {
     if (!variant.startsWith('CommandOrControl+')) return [variant]
     const keys = variant.slice('CommandOrControl+'.length)
@@ -41,6 +41,7 @@ export function describeShortcut(shortcut: string) {
   return toAccelerator(shortcut)
     .replace('CommandOrControl', process.platform === 'darwin' ? 'Cmd' : 'Ctrl')
     .replace('Control', 'Ctrl').replace('Command', 'Cmd')
+    .replace(/DELETE$/, process.platform === 'darwin' ? 'Delete' : 'Backspace')
 }
 
 function screenAccessDenied() {

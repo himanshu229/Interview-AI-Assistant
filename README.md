@@ -27,8 +27,8 @@ Except for Enter in the question field, these shortcuts are registered system-wi
 | Focus the question field | Ctrl/Cmd+Shift+C |
 | Clear the question | Ctrl/Cmd+Shift+D |
 | Submit the question | Enter (question field only) |
-| Clear the response | Ctrl/Cmd+Shift+Delete |
-| Clear the transcript | Ctrl/Cmd+Delete |
+| Clear the response | Ctrl+Shift+Backspace (Windows) / Cmd+Shift+Delete (macOS) |
+| Clear the transcript | Ctrl+Backspace (Windows) / Cmd+Delete (macOS) |
 | Scroll the response up or down | Ctrl/Cmd+Shift+Up or Down |
 | Answer from the recent transcript | Ctrl/Cmd+Enter |
 

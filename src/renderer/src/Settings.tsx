@@ -8,7 +8,7 @@ import type {
 import { messageOf, useApp } from './store'
 import { CheckBox, ErrorNotice, Heading, Select, Spinner } from './ui'
 import { DeviceSelect } from './audio/DeviceSelect'
-import { captureGlobalShortcut, captureShortcut, formatShortcut } from './keyboard'
+import { captureGlobalShortcut, captureShortcut, deleteKeyLabel, formatShortcut } from './keyboard'
 
 const shortcutLabels: Record<ShortcutAction, string> = {
   answerFromTranscript: 'Answer from transcript',
@@ -139,10 +139,10 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
     if (!shortcut) {
       if (!['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) {
         setError(action === 'clearTranscript'
-          ? 'Use Ctrl/Cmd+Delete or add Shift or Alt with a letter, Enter, Delete, Up, or Down.'
+          ? `Use Ctrl/Cmd+${deleteKeyLabel} or add Shift or Alt with a letter, Enter, ${deleteKeyLabel}, Up, or Down.`
           : action === 'answerFromTranscript'
-            ? 'Use Ctrl/Cmd+Enter or add Shift or Alt with a letter, Enter, Delete, Up, or Down.'
-            : 'Use Ctrl/Cmd with Shift or Alt plus a letter, Enter, Delete, Up, or Down.')
+            ? `Use Ctrl/Cmd+Enter or add Shift or Alt with a letter, Enter, ${deleteKeyLabel}, Up, or Down.`
+            : `Use Ctrl/Cmd with Shift or Alt plus a letter, Enter, ${deleteKeyLabel}, Up, or Down.`)
       }
       return
     }

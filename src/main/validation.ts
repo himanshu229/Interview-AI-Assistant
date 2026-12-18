@@ -86,7 +86,7 @@ export const settingsSchema = settingsFields.refine(({ shortcuts, screenshotShor
     shortcutActions.slice(index + 1).every((other) => !shortcutsOverlap(shortcuts[action], shortcuts[other]))),
     'Each keyboard shortcut must be unique.')
   .refine(({ shortcuts }) => shortcutActions.every((action) => isGlobalShortcut(action, shortcuts[action])),
-    'Use Ctrl or Cmd with Shift or Alt, Ctrl/Cmd+Delete for Clear transcript, or Ctrl/Cmd+Enter for Answer from transcript.')
+    `Use Ctrl or Cmd with Shift or Alt, Ctrl/Cmd+${process.platform === 'darwin' ? 'Delete' : 'Backspace'} for Clear transcript, or Ctrl/Cmd+Enter for Answer from transcript.`)
   .refine(({ shortcuts }) => Object.values(shortcuts).every((shortcut) => !shortcutsOverlap(shortcut, hideShortcut)),
     'Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
 export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
