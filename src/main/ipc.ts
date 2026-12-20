@@ -11,7 +11,7 @@ import type {
 import { importPreparedAnswers, loadPreparedAnswers, preparedAnswersStatus, removePreparedAnswers } from './answers'
 import { createLatencyTrace } from './latency'
 import {
-  answer, chooseReasoningEffort, fetchModels, forgetOpenAIClient, isDemandingQuestion, screenshotInput,
+  answer, checkModelAccess, chooseReasoningEffort, fetchModels, forgetOpenAIClient, isDemandingQuestion, screenshotInput,
   sessionInstructions, supportsImageInput, transcribe
 } from './openai'
 import type { AnswerRequest } from './openai'
@@ -525,14 +525,40 @@ export function attachDesktop(
   })
   // Setup calls this before starting: it asks for OS access (prompts only the first time) and
   // briefly allows one microphone and one system-audio probe so a session never starts without both.
-  handle('checkAccess', z.void(), async () => {
+  // A session starts only when OpenAI is connected, both models are usable, and the API answers right now,
+  // so connection problems show on the setup screen instead of on the first question.
+  async function requireOpenAIReady(signal: AbortSignal) {
+    await startup
+    if (openAI.status === 'failed') await reconnect(signal)
+    if (openAI.status === 'checking') throw new UserError('Still connecting to OpenAI. Try again in a moment.')
+    if (openAI.status === 'missing') throw new UserError('Add your OpenAI API key in Settings before starting a session.')
+    if (openAI.status === 'failed') throw new UserError(`OpenAI is not connected: ${openAI.message}`)
+    const { key, catalog } = openAI
+    if (!catalog.text.includes(preferences.settings.model)) {
+      throw new UserError('Choose an OpenAI model in Settings before starting a session.')
+    }
+    if (!catalog.speechModels.length) {
+      throw new UserError('No transcription model is available for this OpenAI key. Check your OpenAI project access.')
+    }
+    try {
+      await checkModelAccess(key, preferences.settings.model, signal)
+    } catch (error) {
+      if (error instanceof UserError) throw new UserError(`Could not reach OpenAI, so the session was not started. ${error.message}`)
+      throw error
+    }
+  }
+  handle('checkAccess', z.void(), async (_input, signal) => {
     if (sessions.current()) throw new UserError('End the current session first.')
+    await requireOpenAIReady(signal)
     await requireCaptureAccess()
     microphoneProbeUntil = systemAudioProbeUntil = Date.now() + accessProbeMs
   })
   handle('startSession', sessionSetupSchema, async ({ config, style, natural }) => {
     if (sessions.current()) throw new UserError('End the current session first.')
     if (pending.has('managePreparedAnswers')) throw new UserError('Wait for your answers to finish uploading.')
+    if (openAI.status !== 'connected' || !openAI.catalog.text.includes(preferences.settings.model)) {
+      throw new UserError('OpenAI is not connected. Check Settings, then start again.')
+    }
     await requireCaptureAccess()
     microphoneProbeUntil = systemAudioProbeUntil = 0
     const next = { ...preferences, config, settings: { ...preferences.settings, style, natural } }

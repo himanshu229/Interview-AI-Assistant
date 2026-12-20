@@ -8,6 +8,8 @@ import { modelSchema, UserError } from './validation'
 
 const requestTimeoutMs = 120_000
 const maxRateLimitRetries = 3
+// One quick retry covers a dropped or reset connection before any text has been shown.
+const connectionRetryDelayMs = 500
 
 interface Attempt {
   responseStatus?: number
@@ -101,6 +103,7 @@ async function request<T>(
   const timeout = AbortSignal.timeout(requestTimeoutMs)
   const requestSignal = AbortSignal.any([signal, timeout])
   try {
+    let connectionRetried = false
     for (let retry = 0; ; retry++) {
       requestSignal.throwIfAborted()
       const attempt: Attempt = { streamedText: false }
@@ -108,6 +111,13 @@ async function request<T>(
         return await perform(client, requestSignal, attempt)
       } catch (error) {
         if (requestSignal.aborted || !(error instanceof APIError)) throw error
+        if (error instanceof APIConnectionError && !(error instanceof APIConnectionTimeoutError) &&
+            !attempt.streamedText && !connectionRetried) {
+          connectionRetried = true
+          retry--
+          await wait(connectionRetryDelayMs, undefined, { signal: requestSignal })
+          continue
+        }
 
         const status = error.status ?? attempt.responseStatus
         const { code, type, param } = error
@@ -141,6 +151,21 @@ async function request<T>(
   } catch (error) {
     if (signal.aborted) throw new UserError('The request was stopped.', { cause: error })
     if (timeout.aborted) throw new UserError('The OpenAI request timed out. Please try again.', { cause: error })
+    throw error
+  }
+}
+
+// A small authenticated request that proves the key, network, and selected model work right now.
+export async function checkModelAccess(apiKey: string, model: string, signal: AbortSignal) {
+  const timeout = AbortSignal.timeout(15_000)
+  try {
+    await request(apiKey, AbortSignal.any([signal, timeout]), async (client, signal) => {
+      await client.models.retrieve(model, { signal })
+    })
+  } catch (error) {
+    if (timeout.aborted && !signal.aborted) {
+      throw new UserError('OpenAI did not respond in time. Check your internet connection.', { cause: error })
+    }
     throw error
   }
 }

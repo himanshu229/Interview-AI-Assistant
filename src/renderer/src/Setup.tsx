@@ -23,14 +23,16 @@ export function Setup({ savedConfig, defaults, preparedAnswers }: {
   const [error, setError] = useState('')
   const [starting, setStarting] = useState(false)
   const [answersBusy, setAnswersBusy] = useState<PreparedAnswersAction['action'] | null>(null)
+  const [answersError, setAnswersError] = useState('')
 
   async function manageAnswers(action: PreparedAnswersAction['action']) {
-    setError('')
+    setAnswersError('')
     setAnswersBusy(action)
     try {
       update({ preparedAnswers: await window.desktop.managePreparedAnswers({ action }) })
     } catch (error) {
-      setError(messageOf(error))
+      // Shown inside the section; the form's own error notice is below the fold.
+      setAnswersError(messageOf(error))
     } finally {
       setAnswersBusy(null)
     }
@@ -52,6 +54,8 @@ export function Setup({ savedConfig, defaults, preparedAnswers }: {
     } catch (error) {
       setError(systemAudioError(error))
       setStarting(false)
+      // The start check may have reconnected or found a failure; keep Settings in sync with it.
+      window.desktop.openAIStatus().then((openAI) => update({ openAI })).catch(() => undefined)
     }
   }
 
@@ -97,15 +101,11 @@ export function Setup({ savedConfig, defaults, preparedAnswers }: {
                 {' '}&ldquo;Not from your answers&rdquo;.</small>
             </div>
             {preparedAnswers ? (
-              <div className="prepared-answers-file">
+              <div className="prepared-answers-file" role="status">
                 <FileText size={16} />
                 <span className="prepared-answers-name" title={preparedAnswers.name}>{preparedAnswers.name}</span>
-                <small>{preparedAnswers.pages} {preparedAnswers.pages === 1 ? 'page' : 'pages'}</small>
-                <button type="button" className="secondary" disabled={!!answersBusy || starting}
-                  onClick={() => manageAnswers('upload')}>
-                  {answersBusy === 'upload' ? <Spinner /> : <Upload size={15} />}Replace
-                </button>
-                <IconButton title="Remove your answers" disabled={!!answersBusy || starting}
+                <small>Uploaded · {preparedAnswers.pages} {preparedAnswers.pages === 1 ? 'page' : 'pages'}</small>
+                <IconButton title="Delete your answers" disabled={!!answersBusy || starting}
                   onClick={() => manageAnswers('remove')}>
                   {answersBusy === 'remove' ? <Spinner /> : <Trash2 size={15} />}
                 </IconButton>
@@ -116,6 +116,7 @@ export function Setup({ savedConfig, defaults, preparedAnswers }: {
                 {answersBusy === 'upload' ? <><Spinner />Reading PDF...</> : <><Upload size={15} />Upload PDF</>}
               </button>
             )}
+            <ErrorNotice message={answersError} dismiss={() => setAnswersError('')} />
           </section>
           <hr />
           <fieldset className="answer-choice">

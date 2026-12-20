@@ -70,7 +70,7 @@ The simplified Setup and Settings passed the Node 24 build and an isolated Elect
 
 ## Prepared answers
 
-- Setup accepts a PDF of the user's own answers (Upload, Replace, Remove). Text is extracted locally with `unpdf` (PDF.js), validated (20 MB, 300 pages, 60,000 characters, text required) and saved to `answers.json`.
+- Setup accepts a PDF of the user's own answers (Upload, Delete; delete and upload again to change it). Text is extracted locally with `unpdf` (PDF.js), validated (20 MB, 300 pages, 60,000 characters, text required) and saved to `answers.json`.
 - Covered questions reuse the user's wording; an example is added only when requested and missing; other answers are labeled *Not from your answers*.
 - Verified PDF extraction, empty-text and invalid-PDF handling inside Electron, prompt construction, and that `unpdf` is packaged in `app.asar`. Live answers were not tested because this network blocks the OpenAI API.
 
