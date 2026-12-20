@@ -1,7 +1,7 @@
 {
   "name": "ai-interview-assistant",
   "productName": "Nexora",
-  "version": "1.4.0",
+  "version": "1.5.1",
   "description": "A desktop workspace for interview questions, voice input and streamed AI answers.",
   "author": "Nexora",
   "private": true,
