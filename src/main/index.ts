@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { appName } from '../shared/contract'
 import { attachDesktop } from './ipc'
 import { setOpenAITransport } from './openai'
-import { loadPreferences, useExistingProfile } from './storage'
+import { loadPreferences, removeRetiredAnswers, useExistingProfile } from './storage'
 import { UserError } from './validation'
 
 let mainWindow: BrowserWindow | null = null
@@ -54,6 +54,7 @@ async function launch() {
   setOpenAITransport((input, init) => net.fetch(input instanceof URL ? input.href : input, init))
   const entry = rendererEntry()
   const preferences = loadPreferences()
+  removeRetiredAnswers()
   const width = 520
   const height = 480
   const icon = nativeImage.createFromPath(app.isPackaged

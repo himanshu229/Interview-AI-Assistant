@@ -63,8 +63,6 @@ export const styleDescriptions: Record<(typeof styles)[number], string> = {
 export const maxQuestionLength = 12_000
 export const maxInstructionsLength = 4_000
 export const maxJobDescriptionLength = 8_000
-// About 15,000 tokens; the whole text is sent with every question, so it is kept bounded.
-export const maxPreparedAnswersLength = 60_000
 export const minWindowOpacity = 40
 export const defaultWindowOpacity = 90
 
@@ -142,23 +140,12 @@ export type OpenAIConnection =
   | { status: 'failed'; message: string }
   | { status: 'connected'; models: string[]; speechModels: string[] }
 
-// The prepared answers PDF saved on this device; the text itself stays in the main process.
-export interface PreparedAnswersStatus {
-  name: string
-  pages: number
-  characters: number
-  updatedAt: number
-}
-
-export type PreparedAnswersAction = { action: 'upload' | 'remove' }
-
 export type OpenAIAction = { action: 'connect'; key: string } | { action: 'reconnect' | 'delete' }
 
 export interface Snapshot extends Preferences {
   session: Session | null
   openAI: OpenAIConnection
   systemAudioSupported: boolean
-  preparedAnswers: PreparedAnswersStatus | null
   // Shortcuts the OS refused to register system-wide.
   unavailableShortcuts: GlobalShortcutAction[]
 }
@@ -187,7 +174,6 @@ export interface Commands {
   saveSettings: [Settings, Pick<Snapshot, 'settings' | 'unavailableShortcuts'>]
   openAIStatus: [void, OpenAIConnection]
   manageOpenAI: [OpenAIAction, OpenAIConnection]
-  managePreparedAnswers: [PreparedAnswersAction, PreparedAnswersStatus | null]
   checkAccess: [void, void]
   startSession: [SessionSetup, Settings]
   endSession: [void, void]

@@ -1,20 +1,19 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  ArrowRight, BriefcaseBusiness, Building2, FileText, Trash2, Upload, UserRound
+  ArrowRight, BriefcaseBusiness, Building2, UserRound
 } from 'lucide-react'
 import {
   initialConfig, maxInstructionsLength, maxJobDescriptionLength, responseLengths, styleDescriptions, styles
 } from '../../shared/contract'
-import type { PreparedAnswersAction, PreparedAnswersStatus, SessionConfig, SessionSetup } from '../../shared/contract'
-import { messageOf, useApp } from './store'
-import { ErrorNotice, Heading, IconButton, Spinner } from './ui'
+import type { SessionConfig, SessionSetup } from '../../shared/contract'
+import { useApp } from './store'
+import { ErrorNotice, Heading, Spinner } from './ui'
 import { openSystemAudio, probeMicrophone, systemAudioError } from './audio/systemAudio'
 
-export function Setup({ savedConfig, defaults, preparedAnswers }: {
+export function Setup({ savedConfig, defaults }: {
   savedConfig: SessionConfig | null
   defaults: Pick<SessionSetup, 'style' | 'natural'>
-  preparedAnswers: PreparedAnswersStatus | null
 }) {
   const [config, setConfig] = useState(savedConfig ?? initialConfig)
   const [style, setStyle] = useState(defaults.style)
@@ -22,21 +21,6 @@ export function Setup({ savedConfig, defaults, preparedAnswers }: {
   const update = useApp((state) => state.update)
   const [error, setError] = useState('')
   const [starting, setStarting] = useState(false)
-  const [answersBusy, setAnswersBusy] = useState<PreparedAnswersAction['action'] | null>(null)
-  const [answersError, setAnswersError] = useState('')
-
-  async function manageAnswers(action: PreparedAnswersAction['action']) {
-    setAnswersError('')
-    setAnswersBusy(action)
-    try {
-      update({ preparedAnswers: await window.desktop.managePreparedAnswers({ action }) })
-    } catch (error) {
-      // Shown inside the section; the form's own error notice is below the fold.
-      setAnswersError(messageOf(error))
-    } finally {
-      setAnswersBusy(null)
-    }
-  }
 
   async function start(event: FormEvent) {
     event.preventDefault()
@@ -94,30 +78,6 @@ export function Setup({ savedConfig, defaults, preparedAnswers }: {
               <span className="char-count">{config.jobDescription.length} / {maxJobDescriptionLength}</span>
             </label>
           </div>
-          <section className="prepared-answers" aria-labelledby="prepared-answers-title">
-            <div className="prepared-answers-text">
-              <span id="prepared-answers-title">My answers (PDF) <span className="optional">Optional</span></span>
-              <small>Questions covered by your PDF are answered in your own words. Other answers are labeled
-                {' '}&ldquo;Not from your answers&rdquo;.</small>
-            </div>
-            {preparedAnswers ? (
-              <div className="prepared-answers-file" role="status">
-                <FileText size={16} />
-                <span className="prepared-answers-name" title={preparedAnswers.name}>{preparedAnswers.name}</span>
-                <small>Uploaded · {preparedAnswers.pages} {preparedAnswers.pages === 1 ? 'page' : 'pages'}</small>
-                <IconButton title="Delete your answers" disabled={!!answersBusy || starting}
-                  onClick={() => manageAnswers('remove')}>
-                  {answersBusy === 'remove' ? <Spinner /> : <Trash2 size={15} />}
-                </IconButton>
-              </div>
-            ) : (
-              <button type="button" className="secondary" disabled={!!answersBusy || starting}
-                onClick={() => manageAnswers('upload')}>
-                {answersBusy === 'upload' ? <><Spinner />Reading PDF...</> : <><Upload size={15} />Upload PDF</>}
-              </button>
-            )}
-            <ErrorNotice message={answersError} dismiss={() => setAnswersError('')} />
-          </section>
           <hr />
           <fieldset className="answer-choice">
             <legend>Response style</legend>
@@ -160,7 +120,7 @@ export function Setup({ savedConfig, defaults, preparedAnswers }: {
           </div>
         </div>
         <ErrorNotice message={error} dismiss={() => setError('')} />
-        <button className="primary start-button" disabled={starting || !!answersBusy}>
+        <button className="primary start-button" disabled={starting}>
           {starting ? <Spinner /> : <>Start Session <ArrowRight size={16} /></>}
         </button>
       </form>

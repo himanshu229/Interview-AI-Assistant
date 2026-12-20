@@ -22,7 +22,6 @@ const desktop: Desktop = {
   saveSettings: command('saveSettings'),
   openAIStatus: command('openAIStatus'),
   manageOpenAI: command('manageOpenAI'),
-  managePreparedAnswers: command('managePreparedAnswers'),
   checkAccess: command('checkAccess'),
   startSession: command('startSession'),
   endSession: command('endSession'),

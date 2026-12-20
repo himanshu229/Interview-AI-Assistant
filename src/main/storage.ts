@@ -25,13 +25,22 @@ export function useExistingProfile() {
   }
 }
 
-export function writeAtomic(path: string, contents: string | Buffer) {
+function writeAtomic(path: string, contents: string | Buffer) {
   const pending = `${path}.new`
   try {
     writeFileSync(pending, contents, { mode: 0o600 })
     renameSync(pending, path)
   } catch (error) {
     throw new UserError('Could not save local settings. Check disk space and permissions.', { cause: error })
+  }
+}
+
+// v1.3.0 and v1.3.1 saved uploaded answer PDFs as text here; the feature was removed, so the copy is deleted.
+export function removeRetiredAnswers() {
+  try {
+    rmSync(join(app.getPath('userData'), 'answers.json'), { force: true })
+  } catch (error) {
+    console.warn('Could not remove retired answers file:', error instanceof Error ? error.name : 'unknown')
   }
 }
 
