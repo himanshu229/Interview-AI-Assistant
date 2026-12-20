@@ -260,7 +260,7 @@
   .response-placeholder, .response-progress { margin: auto; color: var(--dim); font-size: 12px; }
   .response-progress { display: flex; align-items: center; gap: 9px; color: var(--lavender); }
   .end-dialog p { color: var(--muted); font-size: 13px; }
-  .markdown { line-height: 1.76; font-size: 12px; color: #dfe0eb; overflow-wrap: anywhere; }
+  .markdown { line-height: 1.76; font-size: 14px; color: #dfe0eb; overflow-wrap: anywhere; }
   .markdown :is(h1,h2,h3,h4,h5,h6) { font-size: 1.13em; font-weight: 640; color: white; margin: 1em 0 .4em; }
   .markdown :is(p, ul, ol, blockquote) { margin-bottom: .9em; }
   .markdown > :first-child { margin-top: 0; }
