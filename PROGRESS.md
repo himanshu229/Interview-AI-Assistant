@@ -68,6 +68,12 @@ The simplified Setup and Settings passed the Node 24 build and an isolated Elect
 - Screenshots above 1.5 MB as PNG are sent as quality-90 JPEG.
 - Verified with a scripted transport (streaming, usage capture, effort fallback) and a local launch. Live latency was not measured because this development network blocks the OpenAI API; `scripts/benchmark-answers.mts` measures it with a real key.
 
+## Prepared answers
+
+- Setup accepts a PDF of the user's own answers (Upload, Replace, Remove). Text is extracted locally with `unpdf` (PDF.js), validated (20 MB, 300 pages, 60,000 characters, text required) and saved to `answers.json`.
+- Covered questions reuse the user's wording; an example is added only when requested and missing; other answers are labeled *Not from your answers*.
+- Verified PDF extraction, empty-text and invalid-PDF handling inside Electron, prompt construction, and that `unpdf` is packaged in `app.asar`. Live answers were not tested because this network blocks the OpenAI API.
+
 ## Next steps
 
 Configure an authorized API project in Settings and confirm the live service and audio flows on the intended devices. Validate system audio on Windows and macOS, including permission denial, source cancellation and device removal. Before distribution, validate the installed app on both platforms, review the Mac helper warning on a signed build, sign the release artifacts and notarize the macOS build.

@@ -7,6 +7,7 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 ## Features
 
 - Save the company, position, job description, and instructions. In Setup, choose a response style, Short/Balanced/Detailed length, and whether to use conversational language. Scenario answers use STAR; code and explanations are included when requested.
+- Upload a PDF of your own prepared answers in Setup. Questions it covers are answered in your words (an example is added only when asked and your answer has none); other answers are labeled "Not from your answers".
 - Start an unlimited session with a live elapsed-time clock; end it from the header.
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
 - Capture microphone and supported system audio independently. Both transcribe English only; Hindi speech, in Devanagari or romanized, is filtered out. The live transcript stays on one line and follows the newest words as they arrive. Click a finished phrase to add it to the question, or request an answer from the recent transcript.

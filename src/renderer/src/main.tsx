@@ -106,7 +106,7 @@ function App() {
       <div className="screen" hidden={settingsOpen}>
         {session
           ? <Workspace key={session.id} snapshot={snapshot} audioSlot={audioSlot} />
-          : <Setup savedConfig={snapshot.config} defaults={snapshot.settings} />}
+          : <Setup savedConfig={snapshot.config} defaults={snapshot.settings} preparedAnswers={snapshot.preparedAnswers} />}
       </div>
       {settingsOpen && <div className="screen"><Settings snapshot={snapshot} /></div>}
       <dialog ref={endDialog} className="panel end-dialog" aria-labelledby="end-heading"

@@ -8,6 +8,7 @@ import type {
   Commands, GlobalShortcutAction, KeyboardShortcuts, OpenAIConnection, Preferences, Reply, ScreenshotAction,
   ScreenshotEvent, ScreenshotShortcuts, Session, ShortcutAction
 } from '../shared/contract'
+import { importPreparedAnswers, loadPreparedAnswers, preparedAnswersStatus, removePreparedAnswers } from './answers'
 import { createLatencyTrace } from './latency'
 import {
   answer, chooseReasoningEffort, fetchModels, forgetOpenAIClient, isDemandingQuestion, screenshotInput,
@@ -50,6 +51,9 @@ export function attachDesktop(
   const contents = window.webContents
   const trusted = () => !contents.isDestroyed() && contents.getURL() === entry
   let preferences = initialPreferences
+  let preparedAnswers = loadPreparedAnswers()
+  // The answers in use when the current session started; uploads cannot change a running session.
+  let sessionAnswers = ''
   let settingsOpen = false
   type Connected = { status: 'connected'; key: string; catalog: Awaited<ReturnType<typeof fetchModels>> }
   let openAI: Exclude<OpenAIConnection, { status: 'connected' }> | Connected = { status: 'checking' }
@@ -404,8 +408,24 @@ export function attachDesktop(
 
   handle('snapshot', z.void(), () => ({
     ...preferences, openAI: connectionStatus(), session: sessions.current(),
-    systemAudioSupported, unavailableShortcuts
+    systemAudioSupported, unavailableShortcuts, preparedAnswers: preparedAnswersStatus(preparedAnswers)
   }))
+  // Answers are fixed for a session because they are part of its cached instructions.
+  handle('managePreparedAnswers', z.strictObject({ action: z.enum(['upload', 'remove']) }), async ({ action }) => {
+    if (sessions.current()) throw new UserError('End the current session before changing your answers.')
+    if (action === 'remove') {
+      removePreparedAnswers()
+      preparedAnswers = null
+      return null
+    }
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title: 'Upload your answers', buttonLabel: 'Upload',
+      filters: [{ name: 'PDF', extensions: ['pdf'] }], properties: ['openFile']
+    })
+    const [path] = filePaths
+    if (!canceled && path) preparedAnswers = await importPreparedAnswers(path)
+    return preparedAnswersStatus(preparedAnswers)
+  })
   handle('openAIStatus', z.void(), async () => {
     await startup
     return connectionStatus()
@@ -489,11 +509,13 @@ export function attachDesktop(
   })
   handle('startSession', sessionSetupSchema, async ({ config, style, natural }) => {
     if (sessions.current()) throw new UserError('End the current session first.')
+    if (pending.has('managePreparedAnswers')) throw new UserError('Wait for your answers to finish uploading.')
     await requireCaptureAccess()
     microphoneProbeUntil = systemAudioProbeUntil = 0
     const next = { ...preferences, config, settings: { ...preferences.settings, style, natural } }
     savePreferences(next)
     preferences = next
+    sessionAnswers = preparedAnswers?.text ?? ''
     sessions.start(config, style, natural)
     return next.settings
   })
@@ -502,7 +524,7 @@ export function attachDesktop(
     const { model, reasoningEffort } = preferences.settings
     return {
       model, input,
-      instructions: sessionInstructions(session, isScreenshot),
+      instructions: sessionInstructions(session, isScreenshot, sessionAnswers),
       reasoningEffort: chooseReasoningEffort(model, reasoningEffort, isScreenshot || isDemandingQuestion(question)),
       cacheKey: `nexora-${session.id}`
     }

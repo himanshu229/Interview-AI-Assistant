@@ -172,6 +172,12 @@
   .instructions textarea { height: 112px; padding-bottom: 26px; }
   .char-count { position: absolute; bottom: 9px; right: 13px; color: var(--dim); font-size: 11px; font-weight: 450; }
   .setup-form hr { margin: 25px 0 23px; }
+  .prepared-answers { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; }
+  .prepared-answers-text { display: grid; gap: 3px; min-width: 0; font-size: 12px; font-weight: 520; color: #e0e1eb; }
+  .prepared-answers-file { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 60%; color: var(--lavender); }
+  .prepared-answers-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e0e1eb; font-size: 12px; }
+  .prepared-answers-file small { white-space: nowrap; }
+  .prepared-answers .secondary { flex-shrink: 0; min-height: 33px; font-size: 12px; padding: 0 11px; }
   .answer-choice { min-width: 0; }
   .answer-choice legend { font-weight: 610; color: #f5f5fb; }
   .answer-controls { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); margin-top: 12px; }

@@ -25,7 +25,7 @@ export function useExistingProfile() {
   }
 }
 
-function writeAtomic(path: string, contents: string | Buffer) {
+export function writeAtomic(path: string, contents: string | Buffer) {
   const pending = `${path}.new`
   try {
     writeFileSync(pending, contents, { mode: 0o600 })
