@@ -268,6 +268,7 @@
   .markdown ul { list-style: disc; padding-left: 1.5em; }
   .markdown ol { list-style: decimal; padding-left: 1.5em; }
   .markdown li { margin-top: .25em; }
+  .markdown strong { font-weight: 680; color: #fff; background: rgb(136 101 246 / .22); border-radius: 4px; padding: 0 .2em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .markdown blockquote { border-left: 3px solid var(--accent); padding-left: 1em; color: #b7b9c7; }
   .markdown :not(pre) > code { font-size: .9em; color: #cfbaff; background: #292339; border-radius: 5px; padding: .15em .32em; }
   .code-block { overflow: hidden; border-radius: 11px; border: 1px solid var(--edge); background: #101117; margin: 16px 0; }
