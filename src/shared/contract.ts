@@ -63,6 +63,7 @@ export const styleDescriptions: Record<(typeof styles)[number], string> = {
 export const maxQuestionLength = 12_000
 export const maxInstructionsLength = 4_000
 export const maxJobDescriptionLength = 8_000
+export const maxNotesLength = 60_000
 export const minWindowOpacity = 40
 export const defaultWindowOpacity = 90
 
@@ -90,6 +91,7 @@ export interface Settings {
 
 export interface SessionSetup extends Pick<Settings, 'style' | 'natural'> {
   config: SessionConfig
+  notes: string
 }
 
 export const initialConfig: SessionConfig = {
@@ -105,11 +107,9 @@ export interface Preferences {
   settings: Settings
 }
 
-export interface Session {
+export interface Session extends SessionSetup {
   id: string
-  config: SessionConfig
-  style: Settings['style']
-  natural: boolean
+  readonly notes: string
   startedAt: number
 }
 

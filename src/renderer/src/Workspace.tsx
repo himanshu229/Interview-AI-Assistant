@@ -1,4 +1,5 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Trash2 } from 'lucide-react'
 import { maxQuestionLength, shortcutActions } from '../../shared/contract'
@@ -77,7 +78,11 @@ const TranscriptPanel = memo(function TranscriptPanel({ transcripts, settingsOpe
   )
 })
 
-export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSlot: HTMLDivElement | null }) {
+export function Workspace({ snapshot, audioSlot, notesReader }: {
+  snapshot: Snapshot
+  audioSlot: HTMLDivElement | null
+  notesReader: RefObject<HTMLDivElement | null>
+}) {
   const settingsOpen = useApp((state) => state.settingsOpen)
   const { settings, openAI } = snapshot
   const [question, setQuestion] = useState('')
@@ -232,6 +237,14 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
   useEffect(() => {
     if (settingsOpen) return
     function runShortcut(action: ShortcutAction) {
+      if (action === 'scrollResponseUp' || action === 'scrollResponseDown') {
+        const modal = document.querySelector('dialog:modal')
+        const panel = modal ? notesReader.current : output.current
+        if (!panel || (modal && !modal.contains(panel))) return
+        panel.focus({ preventScroll: true })
+        panel.scrollBy({ top: panel.clientHeight * (action === 'scrollResponseUp' ? -0.8 : 0.8) })
+        return
+      }
       if (document.querySelector('dialog:modal')) return
       switch (action) {
         case 'focusChat':
@@ -248,14 +261,6 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
         case 'clearResponse':
           clearResponse()
           return
-        case 'scrollResponseUp':
-        case 'scrollResponseDown': {
-          const panel = output.current
-          if (!panel) return
-          panel.focus({ preventScroll: true })
-          panel.scrollBy({ top: panel.clientHeight * (action === 'scrollResponseUp' ? -0.8 : 0.8) })
-          return
-        }
         case 'answerFromTranscript': {
           if (pendingRequestId.current) return
           const field = input.current
@@ -296,7 +301,7 @@ export function Workspace({ snapshot, audioSlot }: { snapshot: Snapshot; audioSl
       window.removeEventListener('keydown', handleShortcut)
       unsubscribeShortcut()
     }
-  }, [clearResponse, clearTranscripts, settings.shortcuts, settingsOpen, submit, transcripts])
+  }, [clearResponse, clearTranscripts, notesReader, settings.shortcuts, settingsOpen, submit, transcripts])
 
   return (
     <main className="workspace">

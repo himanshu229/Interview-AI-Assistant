@@ -4,7 +4,7 @@
 const interactive = [
   'button', 'a', 'input', 'textarea', 'select', 'option', 'label', 'summary', '[role="button"]', '[contenteditable]',
   // Text the user may want to select and copy.
-  '.markdown', '.transcript-flow', '.error-notice', '.code-block'
+  '.markdown', '.transcript-flow', '.error-notice', '.code-block', '.notes-reader'
 ].join(', ')
 const dragThreshold = 4
 const scrollbarSize = 14

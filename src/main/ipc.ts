@@ -533,17 +533,18 @@ export function attachDesktop(
     await requireCaptureAccess()
     microphoneProbeUntil = systemAudioProbeUntil = Date.now() + accessProbeMs
   })
-  handle('startSession', sessionSetupSchema, async ({ config, style, natural }) => {
+  handle('startSession', sessionSetupSchema, async (setup) => {
     if (sessions.current()) throw new UserError('End the current session first.')
     if (openAI.status !== 'connected' || !openAI.catalog.text.includes(preferences.settings.model)) {
       throw new UserError('OpenAI is not connected. Check Settings, then start again.')
     }
     await requireCaptureAccess()
     microphoneProbeUntil = systemAudioProbeUntil = 0
+    const { config, style, natural } = setup
     const next = { ...preferences, config, settings: { ...preferences.settings, style, natural } }
     savePreferences(next)
     preferences = next
-    sessions.start(config, style, natural)
+    sessions.start(setup)
     return next.settings
   })
   handle('endSession', z.void(), () => sessions.end())

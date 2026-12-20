@@ -320,9 +320,16 @@
   }
   .response-status { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; color: var(--lavender); font-size: 11px; }
   .end-dialog { margin: auto; color: white; max-width: 400px; }
-  .end-dialog::backdrop { background: #07080dbf; backdrop-filter: blur(3px); }
-  .end-dialog h2 { font-size: 18px; }
+  :is(.end-dialog, .notes-dialog)::backdrop { background: #07080dbf; backdrop-filter: blur(3px); }
+  :is(.end-dialog, .notes-dialog) h2 { font-size: 18px; }
   .end-dialog p { margin: 10px 0 22px; }
+  .notes-dialog { margin: auto; width: min(460px, calc(100% - 24px)); height: calc(100% - 24px); color: white; }
+  .notes-layout { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+  .notes-toolbar { display: flex; align-items: center; justify-content: space-between; }
+  .notes-editor, .notes-reader { flex: 1; min-height: 0; overflow: auto; }
+  .notes-reader { padding: 11px 13px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.65; }
+  .notes-reader:focus-visible { outline-offset: -2px; }
+  .notes-footer { display: flex; justify-content: flex-end; }
 }
 
 @media (max-width: 995px) {

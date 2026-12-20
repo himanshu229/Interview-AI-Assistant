@@ -8,6 +8,7 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 
 - Save the company, position, job description, and instructions. In Setup, choose a response style, Short/Balanced/Detailed length, and whether to use conversational language. Scenario answers use STAR; code and explanations are included when requested.
 - Start an unlimited session with a live elapsed-time clock; end it from the header.
+- Open **Notes** next to Settings to prepare up to 60,000 characters, including bold markers. During a session the notes are read-only; scroll with the mouse or your existing response-scroll shortcuts. Notes stay in memory while the app is open and are not sent to OpenAI.
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
 - Capture microphone and supported system audio independently. Both transcribe English only; Hindi speech, in Devanagari or romanized, is filtered out. The live transcript stays on one line and follows the newest words as they arrive. Click a finished phrase to add it to the question, or request an answer from the recent transcript.
 - Configure the microphone device and transcription model in Settings. Connect to OpenAI, load available models on launch, and adjust screen opacity.
@@ -29,7 +30,7 @@ Except for Enter in the question field, these shortcuts are registered system-wi
 | Submit the question | Enter (question field only) |
 | Clear the response | Ctrl+Shift+Backspace (Windows) / Cmd+Shift+Delete (macOS) |
 | Clear the transcript | Ctrl+Backspace (Windows) / Cmd+Delete (macOS) |
-| Scroll the response up or down | Ctrl/Cmd+Shift+Up or Down |
+| Scroll the response (or open Notes) up or down | Ctrl/Cmd+Shift+Up or Down |
 | Answer from the recent transcript | Ctrl/Cmd+Enter |
 
 ## Install and run from source

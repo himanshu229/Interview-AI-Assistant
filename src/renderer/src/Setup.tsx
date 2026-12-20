@@ -11,19 +11,22 @@ import { useApp } from './store'
 import { ErrorNotice, Heading, Spinner } from './ui'
 import { openSystemAudio, probeMicrophone, systemAudioError } from './audio/systemAudio'
 
-export function Setup({ savedConfig, defaults }: {
+export function Setup({ savedConfig, defaults, notes, starting, setStarting }: {
   savedConfig: SessionConfig | null
   defaults: Pick<SessionSetup, 'style' | 'natural'>
+  notes: string
+  starting: boolean
+  setStarting: (starting: boolean) => void
 }) {
   const [config, setConfig] = useState(savedConfig ?? initialConfig)
   const [style, setStyle] = useState(defaults.style)
   const [natural, setNatural] = useState(defaults.natural)
   const update = useApp((state) => state.update)
   const [error, setError] = useState('')
-  const [starting, setStarting] = useState(false)
 
   async function start(event: FormEvent) {
     event.preventDefault()
+    if (starting) return
     if (!config.company.trim() || !config.position.trim()) return setError('Enter a company name and position.')
     setError('')
     setStarting(true)
@@ -33,13 +36,14 @@ export function Setup({ savedConfig, defaults }: {
       await probeMicrophone()
       const systemAudio = await openSystemAudio()
       systemAudio.getTracks().forEach((track) => track.stop())
-      const settings = await window.desktop.startSession({ config, style, natural })
+      const settings = await window.desktop.startSession({ config, style, natural, notes })
       update({ settings })
     } catch (error) {
       setError(systemAudioError(error))
-      setStarting(false)
       // The start check may have reconnected or found a failure; keep Settings in sync with it.
       window.desktop.openAIStatus().then((openAI) => update({ openAI })).catch(() => undefined)
+    } finally {
+      setStarting(false)
     }
   }
 

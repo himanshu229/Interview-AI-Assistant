@@ -25,8 +25,8 @@ const shortcutLabels: Record<ShortcutAction, string> = {
   clearQuestion: 'Clear question',
   focusChat: 'Focus question field',
   clearResponse: 'Clear response',
-  scrollResponseUp: 'Scroll response up',
-  scrollResponseDown: 'Scroll response down'
+  scrollResponseUp: 'Scroll response / notes up',
+  scrollResponseDown: 'Scroll response / notes down'
 }
 
 const screenshotLabels: Record<ScreenshotAction, string> = {

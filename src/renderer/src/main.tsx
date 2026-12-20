@@ -1,11 +1,12 @@
 import { createRoot } from 'react-dom/client'
-import { ArrowLeft, Settings as SettingsIcon, X } from 'lucide-react'
+import { ArrowLeft, NotebookPen, Settings as SettingsIcon, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { connectDesktop, messageOf, useApp } from './store'
 import { ErrorNotice, IconButton, Spinner } from './ui'
 import { Setup } from './Setup'
 import { Workspace } from './Workspace'
 import { Settings } from './Settings'
+import { NotesDialog } from './NotesDialog'
 import { SelectionOverlay } from './SelectionOverlay'
 import { enableWindowDrag } from './windowDrag'
 import logo from '../../../build/icon.svg'
@@ -35,10 +36,12 @@ function SessionTimer({ startedAt, onEnd }: { startedAt: number; onEnd: () => vo
   )
 }
 
-function TitleBar({ session, onEnd, audioSlot }: {
+function TitleBar({ session, onEnd, audioSlot, onNotes, starting }: {
   session: Session | null
   onEnd: () => void
   audioSlot: (element: HTMLDivElement | null) => void
+  onNotes: () => void
+  starting: boolean
 }) {
   const { showSettings, settingsOpen, settingsSaving, openAIBusy, report } = useApp()
 
@@ -54,6 +57,11 @@ function TitleBar({ session, onEnd, audioSlot }: {
             <div ref={audioSlot} />
             <SessionTimer key={session.id} startedAt={session.startedAt} onEnd={onEnd} />
           </>
+        )}
+        {!settingsOpen && (
+          <IconButton title="Notes" aria-haspopup="dialog" disabled={starting} onClick={onNotes}>
+            <NotebookPen size={14} />
+          </IconButton>
         )}
         {settingsOpen ? (
           <IconButton title="Back from Settings" disabled={settingsSaving || openAIBusy} onClick={() => showSettings(false)}>
@@ -76,8 +84,12 @@ function TitleBar({ session, onEnd, audioSlot }: {
 function App() {
   const { snapshot, settingsOpen, error, report } = useApp()
   const endDialog = useRef<HTMLDialogElement>(null)
+  const notesReader = useRef<HTMLDivElement>(null)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [audioSlot, setAudioSlot] = useState<HTMLDivElement | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
+  const [draftNotes, setDraftNotes] = useState('')
 
   useEffect(() => {
     const dialog = endDialog.current
@@ -102,14 +114,18 @@ function App() {
 
   return (
     <>
-      <TitleBar session={session} onEnd={() => setConfirmEnd(true)} audioSlot={setAudioSlot} />
+      <TitleBar session={session} onEnd={() => setConfirmEnd(true)} audioSlot={setAudioSlot}
+        onNotes={() => setNotesOpen(true)} starting={starting} />
       {error && <div className="app-error"><ErrorNotice message={error} dismiss={() => report(null)} /></div>}
       <div className="screen" hidden={settingsOpen}>
         {session
-          ? <Workspace key={session.id} snapshot={snapshot} audioSlot={audioSlot} />
-          : <Setup savedConfig={snapshot.config} defaults={snapshot.settings} />}
+          ? <Workspace key={session.id} snapshot={snapshot} audioSlot={audioSlot} notesReader={notesReader} />
+          : <Setup savedConfig={snapshot.config} defaults={snapshot.settings}
+              notes={draftNotes} starting={starting} setStarting={setStarting} />}
       </div>
       {settingsOpen && <div className="screen"><Settings snapshot={snapshot} /></div>}
+      {notesOpen && <NotesDialog notes={session?.notes ?? draftNotes} readOnly={session !== null}
+        onChange={setDraftNotes} onClose={() => setNotesOpen(false)} reader={notesReader} />}
       <dialog ref={endDialog} className="panel end-dialog" aria-labelledby="end-heading"
           onCancel={() => setConfirmEnd(false)}>
           <h2 id="end-heading">End this session?</h2>

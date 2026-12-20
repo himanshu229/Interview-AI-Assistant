@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
   defaultScreenshotShortcuts, defaultShortcuts, defaultWindowOpacity, hideShortcut, initialConfig, isGlobalShortcut,
-  legacyScreenshotShortcuts, maxInstructionsLength, maxJobDescriptionLength, maxQuestionLength, minWindowOpacity,
+  legacyScreenshotShortcuts, maxInstructionsLength, maxJobDescriptionLength, maxNotesLength, maxQuestionLength, minWindowOpacity,
   reasoningEfforts, responseLengths, screenshotActions, shortcutActions, shortcutsOverlap, styles
 } from '../shared/contract'
 import type { Preferences, SessionConfig, ShortcutAction } from '../shared/contract'
@@ -90,7 +90,10 @@ export const settingsSchema = settingsFields.refine(({ shortcuts, screenshotShor
     `Use Ctrl or Cmd with Shift or Alt, Ctrl/Cmd+${process.platform === 'darwin' ? 'Delete' : 'Backspace'} for Clear transcript, or Ctrl/Cmd+Enter for Answer from transcript.`)
   .refine(({ shortcuts }) => Object.values(shortcuts).every((shortcut) => !shortcutsOverlap(shortcut, hideShortcut)),
     'Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
-export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({ config: configSchema })
+export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({
+  config: configSchema,
+  notes: z.string().max(maxNotesLength, `Shorten your notes to ${maxNotesLength} characters.`)
+})
 export const shortcutVersion = 4
 
 export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
