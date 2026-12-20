@@ -12,7 +12,7 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 - Stream an answer with formatted Markdown, syntax-highlighted code, copy and collapse controls.
 - Capture microphone and supported system audio independently. Both transcribe English only; Hindi speech, in Devanagari or romanized, is filtered out. The live transcript stays on one line and follows the newest words as they arrive. Click a finished phrase to add it to the question, or request an answer from the recent transcript.
 - Configure the microphone device and transcription model in Settings. Connect to OpenAI, load available models on launch, and adjust screen opacity.
-- Use a fixed 520 × 480 always-on-top window on macOS and Windows. Snap it to one of nine positions, or hide it and bring it back with the floating restore icon.
+- Use a fixed 520 × 480 always-on-top window on macOS and Windows. Drag it with the mouse from the header or any empty area, snap it to one of nine positions, or hide it and bring it back with the floating restore icon.
 - During a session, analyze the display under the pointer or drag to select an area. The pointer stays a normal arrow; press Escape or right-click to cancel. A vision-capable model streams the answer into the existing response panel. Screenshots are captured only on demand and aren't saved to disk.
 
 ## Default keyboard shortcuts

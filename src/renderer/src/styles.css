@@ -41,7 +41,6 @@
   h1 { font-size: 27px; letter-spacing: -.045em; font-weight: 660; line-height: 1.26; }
   h2, h3 { font-weight: 610; letter-spacing: -.022em; }
   hr { border-color: var(--line); }
-  button, select, input, textarea { -webkit-app-region: no-drag; }
   button, select, input[type=checkbox], input[type=radio], input[type=range] { cursor: pointer; }
   button {
     display: inline-flex;
@@ -100,7 +99,6 @@
 
 @layer components {
   .title-bar {
-    -webkit-app-region: drag;
     background: #111218f5;
     border-bottom: 1px solid #272832;
     display: flex;
@@ -171,6 +169,7 @@
   .optional { font-size: 12px; color: var(--dim); margin-left: 5px; font-weight: 420; }
   .instructions textarea { height: 112px; padding-bottom: 26px; }
   .char-count { position: absolute; bottom: 9px; right: 13px; color: var(--dim); font-size: 11px; font-weight: 450; }
+  .window-dragging, .window-dragging * { user-select: none !important; cursor: grabbing !important; }
   .setup-form hr { margin: 25px 0 23px; }
   .prepared-answers { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; }
   .prepared-answers-text { display: grid; gap: 3px; min-width: 0; font-size: 12px; font-weight: 520; color: #e0e1eb; }

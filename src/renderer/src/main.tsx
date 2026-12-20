@@ -7,6 +7,7 @@ import { Setup } from './Setup'
 import { Workspace } from './Workspace'
 import { Settings } from './Settings'
 import { SelectionOverlay } from './SelectionOverlay'
+import { enableWindowDrag } from './windowDrag'
 import logo from '../../../build/icon.svg'
 import { appName } from '../../shared/contract'
 import type { Session } from '../../shared/contract'
@@ -140,6 +141,7 @@ if (view === 'selection') {
     </div>
   )
 } else {
+  enableWindowDrag()
   const disconnect = connectDesktop()
   if (import.meta.hot) import.meta.hot.dispose(() => disconnect?.())
   createRoot(root).render(<App />)

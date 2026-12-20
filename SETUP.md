@@ -32,6 +32,8 @@ npm start
 
 Only one instance runs at a time. The app does not add a running icon to the macOS Dock, Windows taskbar, or system tray. Press **Ctrl+Shift+H** (**Cmd+Shift+H** also works on macOS) to hide the window and leave a draggable restore icon near the lower-right corner of the current display. Click the icon or press the shortcut again to restore the window. If the OS reserves the shortcut, click the icon to restore. Closing the main window exits the app.
 
+Move the window by dragging the header or any empty area with the mouse. Buttons, fields, the answer text, transcript text, and scrollbars keep their normal behavior, so text can still be selected and copied.
+
 The desktop window is fixed at 520 × 480 logical pixels. The compact title bar is the same height in Setup, Session, and Settings. During a session, the logo remains visible without the app name. The gear opens **Settings** and becomes a Back arrow while Settings is open. Use **×** to close. The title bar has no minimize or maximize buttons.
 
 From any app, press **Ctrl+Arrow keys** (or **Cmd+Arrow keys** on macOS) to move the assistant one step on a 3 × 3 grid on its current display. For example, from the center, press Up then Right to reach the top-right position. While the assistant runs, these keys are taken from other apps, so Cmd+Left/Right line jumps (macOS) and Ctrl+Left/Right word jumps (Windows) do not reach your editor. If the OS refuses a variant (for example Ctrl+Arrow reserved for Spaces on macOS), that variant works only while the assistant is focused. Screenshot shortcuts that use Ctrl/Cmd are registered for both Cmd and Ctrl on macOS.

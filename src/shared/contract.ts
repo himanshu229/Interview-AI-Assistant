@@ -205,6 +205,7 @@ export interface Commands {
   analyzeScreenshot: [{ token: string; requestId: string }, void]
   finishSelection: [SelectionRect | null, void]
   closeWindow: [void, void]
+  dragWindow: ['start' | 'end', void]
   restoreWindow: [void, void]
 }
 

@@ -33,6 +33,7 @@ const desktop: Desktop = {
   analyzeScreenshot: command('analyzeScreenshot'),
   finishSelection: command('finishSelection'),
   closeWindow: command('closeWindow'),
+  dragWindow: command('dragWindow'),
   restoreWindow: command('restoreWindow'),
   onSession: (listener) => subscribe('sessionChanged', listener),
   onDelta: (listener) => subscribe('answerDelta', listener),

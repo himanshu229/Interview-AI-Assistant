@@ -36,6 +36,7 @@ The main window is omitted from the macOS Dock and Windows taskbar. Ctrl/Cmd+Shi
 | `startSession`, `endSession` | Persist interview context and answer preferences on start; end the current session and abort pending work |
 | `ask` | Combine trusted session state with one question and stream text tagged with its request ID |
 | `analyzeScreenshot` | Redeem a one-time capture token and stream a vision answer through `answerDelta` |
+| `dragWindow` | Main window only: start or stop following the cursor while the user drags an empty area |
 | `finishSelection` | Selection overlay only: return the dragged rectangle or `null` to cancel |
 | `microphone`, `systemAudio` | Authorize one capture source for an active session and stop it independently |
 | `transcribe` | Validate a bounded WebM clip and transcribe it with the configured speech model |
@@ -49,7 +50,7 @@ The main process returns a success value or a safe error description. Preload co
 
 ## Renderer
 
-- [Application shell](./src/renderer/src/main.tsx) renders the draggable title bar, window controls and active screen. [Zustand](./src/renderer/src/store.ts) holds the desktop snapshot, settings visibility and application errors.
+- [Application shell](./src/renderer/src/main.tsx) renders the title bar, window controls and active screen. [Window drag](./src/renderer/src/windowDrag.ts) starts a drag from any non-interactive, non-text area after a 4 px threshold and sends `dragWindow` `start`/`end`; the main process moves the window to follow `screen.getCursorScreenPoint()` until `end`, blur, hide, or 60 seconds. CSS `-webkit-app-region` is not used for the main window, so dragging does not depend on OS drag regions. [Zustand](./src/renderer/src/store.ts) holds the desktop snapshot, settings visibility and application errors.
 - [Setup](./src/renderer/src/Setup.tsx) edits the session draft in a single column. [Settings](./src/renderer/src/Settings.tsx) configures OpenAI and window preferences and shows the Submit question shortcut. Opening settings preserves the underlying workspace or setup draft.
 - [Workspace](./src/renderer/src/Workspace.tsx) owns the question, streamed response and the session transcript in capture order. Enter submits typed text, Shift+Enter inserts a newline, and Ctrl/Cmd+Enter explicitly submits recent transcript context without modifying the question field.
 - Workspace shortcuts are system-wide (`globalShortcut`) and must include Shift or Alt, except Ctrl/Cmd+Delete for Clear transcript and Ctrl/Cmd+Enter for Answer from transcript. A saved `delete` key registers Backspace on Windows, and both Backspace and fn+delete on macOS. Main focuses the window and sends `shortcutEvent`; the renderer runs the same handler for in-window key presses. Shortcut preferences version 3 migrates previous default clear bindings when they don't conflict and adds response scrolling. Clearing a response removes it from the renderer and ignores subsequent deltas from that request without aborting it.

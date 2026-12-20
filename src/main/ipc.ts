@@ -431,6 +431,29 @@ export function attachDesktop(
     return connectionStatus()
   })
   handle('closeWindow', z.void(), () => window.close())
+  // The window follows the cursor until the renderer reports the end of a drag (see windowDrag.ts).
+  let dragTimer: NodeJS.Timeout | null = null
+  const stopWindowDrag = () => {
+    if (dragTimer) clearInterval(dragTimer)
+    dragTimer = null
+  }
+  for (const eventName of ['blur', 'hide', 'closed'] as const) window.on(eventName as 'blur', stopWindowDrag)
+  handle('dragWindow', z.enum(['start', 'end']), (phase) => {
+    stopWindowDrag()
+    if (phase === 'end' || !window.isVisible()) return
+    const cursor = screen.getCursorScreenPoint()
+    const [windowX = 0, windowY = 0] = window.getPosition()
+    const offsetX = cursor.x - windowX
+    const offsetY = cursor.y - windowY
+    // A lost pointerup can never leave the window following the cursor for long.
+    const stopAt = Date.now() + 60_000
+    dragTimer = setInterval(() => {
+      if (window.isDestroyed() || Date.now() > stopAt) return stopWindowDrag()
+      const point = screen.getCursorScreenPoint()
+      const [x, y] = window.getPosition()
+      if (point.x - offsetX !== x || point.y - offsetY !== y) window.setPosition(point.x - offsetX, point.y - offsetY)
+    }, 16)
+  })
   handle('setSettingsOpen', z.boolean(), (open) => {
     settingsOpen = open
     applyWindowOpacity()
