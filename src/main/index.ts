@@ -102,30 +102,20 @@ async function launch() {
         window.focus()
       }
     },
-    hide() {
-      const mainShown = window.isVisible() && !window.isMinimized()
-      const markerShown = restoreWindow?.isVisible() ?? false
+    prepareAreaSelection() {
       const focused = window.isFocused()
-      if (mainShown) window.hide()
-      if (markerShown) restoreWindow?.hide()
-      // The selection overlay activates the app on macOS; hand focus back to the previous app.
-      const settleFocus = (tookFocus: boolean) => {
-        if (window.isDestroyed()) return false
-        if (isMac && tookFocus && !focused) app.hide()
-        return true
-      }
-      return {
-        undo(tookFocus) {
-          if (!settleFocus(tookFocus)) return
+      return (revealAssistant) => {
+        if (window.isDestroyed()) return
+        if (isMac && !focused && app.isActive()) {
+          // Hand focus back after the selection overlay activated the app.
+          const mainShown = window.isVisible() && !window.isMinimized()
+          const markerShown = restoreWindow?.isVisible() ?? false
+          app.hide()
           if (mainShown) window.showInactive()
-          if (markerShown) restoreWindow?.showInactive()
-          if (focused) window.focus()
-        },
-        reveal(tookFocus) {
-          if (!settleFocus(tookFocus)) return
-          revealInactive()
-          if (focused) window.focus()
+          if (markerShown && !revealAssistant) restoreWindow?.showInactive()
         }
+        if (revealAssistant) revealInactive()
+        if (focused && window.isVisible() && !window.isMinimized()) window.focus()
       }
     }
   })

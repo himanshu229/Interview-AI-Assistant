@@ -10,8 +10,8 @@ const maxImageSide = 2048
 const maxPngBytes = 1.5 * 1024 * 1024
 const maxUploadBytes = 15 * 1024 * 1024
 export const minSelectionSize = 8
-// Give the OS compositor time to remove hidden assistant windows from the next frame.
-export const hideSettleMs = process.platform === 'win32' ? 250 : 150
+// Give the OS compositor time to remove the selection overlay from the next frame.
+export const overlaySettleMs = process.platform === 'win32' ? 250 : 150
 
 export const screenPermissionMessage = `Screen Recording permission is off. Allow ${appName} in System Settings > ` +
   'Privacy & Security > Screen & System Audio Recording, then restart the app.'

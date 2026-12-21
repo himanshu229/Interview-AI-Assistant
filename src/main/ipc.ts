@@ -15,7 +15,7 @@ import {
 } from './openai'
 import type { AnswerRequest } from './openai'
 import {
-  captureDisplay, cropSelection, describeShortcut, hideSettleMs, screenPermissionMessage, selectArea, toAccelerators,
+  captureDisplay, cropSelection, describeShortcut, overlaySettleMs, screenPermissionMessage, selectArea, toAccelerators,
   toImageURL
 } from './screenshot'
 import { SessionManager } from './session'
@@ -35,8 +35,7 @@ export interface CaptureWindows {
   // Shows the main window without taking focus from the app the user is working in.
   reveal: () => void
   bringForward: () => void
-  // Hides assistant windows. `tookFocus` means the selection overlay activated this app.
-  hide: () => { undo: (tookFocus: boolean) => void; reveal: (tookFocus: boolean) => void }
+  prepareAreaSelection: () => (revealAssistant: boolean) => void
 }
 
 const openAIActionSchema = z.discriminatedUnion('action', [
@@ -263,39 +262,41 @@ export function attachDesktop(
     const controller = new AbortController()
     captureController = controller
     discardScreenshot()
-    const windows = captureWindows.hide()
+    const finishAreaSelection = action === 'selectArea' ? captureWindows.prepareAreaSelection() : undefined
+    const reveal = () => {
+      if (finishAreaSelection) finishAreaSelection(true)
+      else captureWindows.reveal()
+    }
     let image: NativeImage | null = null
-    const tookFocus = action === 'selectArea'
     try {
       if (action === 'fullScreen') {
-        await wait(hideSettleMs, undefined, { signal: controller.signal })
         image = await captureDisplay(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()))
       } else {
         const selection = await selectArea(
           entry, captureWindows.overlayPreferences, controller.signal, preferences.settings.protectWindow
         )
         if (selection) {
-          await wait(hideSettleMs, undefined, { signal: controller.signal })
+          await wait(overlaySettleMs, undefined, { signal: controller.signal })
           image = cropSelection(await captureDisplay(selection.display), selection.display, selection.rect)
         }
       }
       if (!image || controller.signal.aborted || !sessions.current()) {
-        windows.undo(tookFocus)
+        finishAreaSelection?.(false)
         return
       }
       const token = randomUUID()
       capturedScreenshot = { token, image, timer: setTimeout(discardScreenshot, screenshotClaimMs) }
-      windows.reveal(tookFocus)
+      reveal()
       notifyScreenshot({ status: 'ready', token, action })
     } catch (error) {
       if (controller.signal.aborted) {
-        windows.undo(tookFocus)
+        finishAreaSelection?.(false)
         return
       }
       if (!(error instanceof UserError)) {
         console.error('Screenshot capture failed:', error instanceof Error ? error.name : 'unknown')
       }
-      windows.reveal(tookFocus)
+      reveal()
       notifyScreenshot({
         status: 'error',
         message: error instanceof UserError ? error.message : 'The screenshot could not be captured. Please try again.'

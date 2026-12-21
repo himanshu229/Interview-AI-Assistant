@@ -19,6 +19,8 @@ The desktop app runs locally. **Answers, model discovery and transcription requi
 
 Except for Enter in the question field, these shortcuts are registered system-wide. Change the workspace and screenshot bindings in **Settings → Keyboard shortcuts**. Saved custom bindings may differ, and the OS can reserve some combinations.
 
+The assistant stays visible during both full-screen and selected-area capture. Move it away from what you want to capture; if it overlaps the capture area, it may appear in the image sent to OpenAI.
+
 | Action | Shortcut |
 | --- | --- |
 | Hide or show the assistant | Ctrl/Cmd+Shift+H |
