@@ -70,11 +70,11 @@ In **Settings**, paste your key into the password field and select **Connect**. 
 
 Installers go into `release/`. Installed applications include Electron's runtime; end users do not install Node.js or start a server.
 
-Every branch push runs [Build installers](./.github/workflows/build-installers.yml). Download the Windows x64 or Apple Silicon macOS installer from **Actions → Build installers → your run → Artifacts**.
+Every branch push runs [Build installers](./.github/workflows/build-installers.yml). Download the Windows x64 or Apple Silicon macOS installer from **Actions → Build installers → your run → Artifacts**. Pushing a matching `v<version>` tag publishes both installers to GitHub Releases; see [SETUP.md](./SETUP.md).
 
 ## Windows release signing
 
-GitHub releases can automatically build, sign, verify and upload the Windows x64 installer using Microsoft Artifact Signing. This is opt-in. See [SETUP.md](./SETUP.md) for the GitHub environment, Azure OIDC trust and repository variable required to enable it. macOS signing and notarization are separate.
+When Windows signing is enabled, the release workflow builds, signs and verifies the Windows x64 installer using Microsoft Artifact Signing before publishing it. See [SETUP.md](./SETUP.md) for the GitHub environment, Azure OIDC trust and repository variable required to enable it. macOS signing and notarization are separate.
 
 ## Stack and privacy
 
