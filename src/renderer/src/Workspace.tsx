@@ -176,12 +176,12 @@ export function Workspace({ snapshot, audioSlot, notesReader }: {
     }
   }, [])
 
-  const submit = useCallback(async (questionToAsk: string) => {
+  const submit = useCallback(async (questionToAsk: string, asked = questionToAsk) => {
     if (pendingRequestId.current || settingsOpen) return
     if (!questionToAsk.trim()) return setError('Type or dictate a question before submitting.')
     if (questionToAsk.length > maxQuestionLength) return setError(`Shorten your question to ${maxQuestionLength} characters.`)
     if (!ready) return setError('Connect to OpenAI and choose a model in Settings.')
-    await runRequest('question', (id) => window.desktop.ask({ question: questionToAsk, requestId: id }))
+    await runRequest('question', (id) => window.desktop.ask({ question: questionToAsk, asked, requestId: id }))
   }, [ready, runRequest, settingsOpen])
 
   // The main process captures on its global shortcut and hands over a one-time token for analysis.
@@ -275,7 +275,7 @@ export function Workspace({ snapshot, audioSlot, notesReader }: {
             setError(extracted.error)
             return
           }
-          void submit(extracted.question)
+          void submit(extracted.question, extracted.asked)
         }
       }
     }

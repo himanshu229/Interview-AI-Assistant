@@ -176,6 +176,7 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
 
 export const questionSchema = z.strictObject({
   question: z.string().trim().min(1, 'Enter a question first.').max(maxQuestionLength),
+  asked: z.string().trim().min(1).max(maxQuestionLength),
   requestId: z.uuid()
 })
 

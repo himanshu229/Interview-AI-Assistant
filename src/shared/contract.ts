@@ -177,7 +177,8 @@ export interface Commands {
   checkAccess: [void, void]
   startSession: [SessionSetup, Settings]
   endSession: [void, void]
-  ask: [{ question: string; requestId: string }, void]
+  // `asked` is the question alone, without transcript context; it is kept as context for follow-up questions.
+  ask: [{ question: string; asked: string; requestId: string }, void]
   microphone: [boolean, boolean]
   systemAudio: [boolean, boolean]
   transcribe: [{

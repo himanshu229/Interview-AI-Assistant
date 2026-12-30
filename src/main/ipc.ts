@@ -8,6 +8,7 @@ import type {
   Commands, GlobalShortcutAction, KeyboardShortcuts, OpenAIConnection, Preferences, Reply, ScreenshotAction,
   ScreenshotEvent, ScreenshotShortcuts, Session, ShortcutAction
 } from '../shared/contract'
+import { recordExchange, withPreviousExchanges } from './conversation'
 import { createLatencyTrace } from './latency'
 import {
   answer, checkModelAccess, chooseReasoningEffort, fetchModels, forgetOpenAIClient, isDemandingQuestion, screenshotInput,
@@ -552,23 +553,26 @@ export function attachDesktop(
   function answerRequest(session: Session, input: AnswerRequest['input'], isScreenshot: boolean, question = '') {
     const { model, reasoningEffort } = preferences.settings
     return {
-      model, input,
+      model, input: withPreviousExchanges(session, input),
       instructions: sessionInstructions(session, isScreenshot),
       reasoningEffort: chooseReasoningEffort(model, reasoningEffort, isScreenshot || isDemandingQuestion(question)),
       cacheKey: `nexora-${session.id}`
     }
   }
   async function streamAnswerTo(
-    requestId: string, kind: string, signal: AbortSignal, prepare: () => [string, AnswerRequest]
+    requestId: string, kind: string, signal: AbortSignal, prepare: () => { key: string; request: AnswerRequest; session: Session; asked: string }
   ) {
     const trace = createLatencyTrace(kind, requestId, latencyLogging)
     try {
-      const [key, request] = prepare()
+      const { key, request, session, asked } = prepare()
+      const recordText = recordExchange(session, asked)
       trace.mark('prepared')
       trace.detail('model', request.model)
       trace.detail('effort', request.reasoningEffort ?? 'model-default')
       await answer(key, request, signal, (text) => {
-        if (!signal.aborted && trusted()) contents.send('answerDelta', { requestId, text })
+        if (signal.aborted) return
+        recordText(text)
+        if (trusted()) contents.send('answerDelta', { requestId, text })
       }, trace)
       trace.finish('ok')
     } catch (error) {
@@ -576,11 +580,11 @@ export function attachDesktop(
       throw error
     }
   }
-  handle('ask', questionSchema, ({ question, requestId }, signal) => streamAnswerTo(requestId, 'ask', signal, () => {
+  handle('ask', questionSchema, ({ question, asked, requestId }, signal) => streamAnswerTo(requestId, 'ask', signal, () => {
     const session = sessions.active()
     const { key, catalog } = requireConnection()
     if (!catalog.text.includes(preferences.settings.model)) throw new UserError('Choose an available model in Settings.')
-    return [key, answerRequest(session, question, false, question)]
+    return { key, request: answerRequest(session, question, false, question), session, asked }
   }))
   handle('analyzeScreenshot', screenshotRequestSchema, ({ token, requestId }, signal) =>
     streamAnswerTo(requestId, 'screenshot', signal, () => {
@@ -591,7 +595,10 @@ export function attachDesktop(
       const modelError = screenshotModelError()
       if (modelError) throw new UserError(modelError)
       const { key } = requireConnection()
-      return [key, answerRequest(session, screenshotInput(toImageURL(screenshot.image)), true)]
+      return {
+        key, request: answerRequest(session, screenshotInput(toImageURL(screenshot.image)), true), session,
+        asked: 'Answer the question shown in my screenshot. (The image is no longer attached.)'
+      }
     }), () => 'ask')
   handle('microphone', z.boolean(), async (enabled, signal) => {
     if (!enabled) {

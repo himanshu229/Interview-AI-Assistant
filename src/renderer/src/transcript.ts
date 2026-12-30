@@ -6,7 +6,7 @@ const recentTranscriptMs = 2 * 60 * 1000
 const contextWindowMs = 60 * 1000
 const maxContextLength = 2_000
 const leadingFiller = /^(?:(?:actually|okay|ok|so|and|now|also|but|well|alright|all right|right|next|then|great|good|cool|sure|before that|after that|first|moving on)[,\s]+)+/i
-const questionStarts = /^(?:what|why|how|when|where|who|which|can|could|would|should|do|does|did|is|are|was|were|explain|describe|compare|contrast|design|implement|write|build|walk me through|tell me|discuss|summarize|give me|show me)\b/i
+const questionStarts = /^(?:what|why|how|when|where|who|which|can|could|would|should|do|does|did|is|are|was|were|explain|describe|compare|contrast|design|implement|write|build|walk me through|tell me|discuss|summarize|give me|show me|optimi[sz]e|improve|modify|rewrite|refactor|elaborate|suppose|will|have you)\b/i
 
 function isQuestion(sentence: string) {
   return sentence.endsWith('?') || questionStarts.test(sentence.replace(leadingFiller, ''))
@@ -37,7 +37,8 @@ export function latestTranscriptQuestion(transcripts: readonly AudioTranscript[]
   return latest
 }
 
-export function buildTranscriptQuestion(transcripts: readonly AudioTranscript[]): { question: string } | { error: string } {
+export function buildTranscriptQuestion(transcripts: readonly AudioTranscript[]):
+  { question: string; asked: string } | { error: string } {
   const finalized = transcripts.filter((entry) => entry.isFinal).toSorted((a, b) => a.timestamp - b.timestamp)
   if (!finalized.length) return { error: 'No transcript yet. Enable an audio source and wait for captured speech.' }
 
@@ -71,5 +72,5 @@ export function buildTranscriptQuestion(transcripts: readonly AudioTranscript[])
     length += line.length + 1
   }
   if (!lines.length) return { error: 'The latest transcript is too long. Add a shorter excerpt to the question field.' }
-  return { question: `${prefix}\n${lines.reverse().join('\n')}` }
+  return { question: `${prefix}\n${lines.reverse().join('\n')}`, asked: latest.text }
 }
