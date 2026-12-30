@@ -1,8 +1,11 @@
 name: Build installers
 
+# Automatic builds are off: installers are built locally and uploaded to GitHub Releases by hand (see SETUP.md).
+# Uncomment `push` to build and publish from version tags again.
 on:
-  push:
-    tags: ['v*']
+  # push:
+  #   tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read

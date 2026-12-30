@@ -1,8 +1,9 @@
 name: Sign Windows release
 
+# Uncomment `release` to sign Windows installers when a release is published by hand.
 on:
-  release:
-    types: [published]
+  # release:
+  #   types: [published]
   workflow_call:
 
 permissions:

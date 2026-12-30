@@ -71,7 +71,7 @@ In **Settings**, paste your key into the password field and select **Connect**. 
 
 Installers go into `release/`. Installed applications include Electron's runtime; end users do not install Node.js or start a server.
 
-Pushing a matching `v<version>` tag runs [Build installers](./.github/workflows/build-installers.yml) and publishes the Windows x64 and Apple Silicon macOS installers to GitHub Releases. Branch pushes do not build; see [SETUP.md](./SETUP.md).
+Installers are built locally and uploaded to GitHub Releases by hand. Pushing branches or tags does not build anything; see [SETUP.md](./SETUP.md).
 
 ## Windows release signing
 
