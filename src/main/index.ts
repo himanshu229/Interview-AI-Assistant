@@ -5,10 +5,12 @@ import { appName } from '../shared/contract'
 import { attachDesktop } from './ipc'
 import { setOpenAITransport } from './openai'
 import { loadPreferences, removeRetiredAnswers, useExistingProfile } from './storage'
+import { clearCachesAfterUpdate, launchDetails, otherVersionLaunched, replacedOnDisk } from './upgrade'
 import { UserError } from './validation'
 
 let mainWindow: BrowserWindow | null = null
 let restoreWindow: BrowserWindow | null = null
+let switchToPath: string | null = null
 
 // Snap to the nearest point on a three-position axis, then move one step and clamp to its edges.
 function snapOffset(offset: number, availableSpace: number, step: number) {
@@ -28,6 +30,13 @@ function restore() {
     mainWindow.show()
     mainWindow.focus()
   }
+}
+
+// Closes this version, asking first if a session is active, then starts the other one.
+function switchVersion(execPath: string) {
+  restore()
+  switchToPath = execPath
+  mainWindow?.close()
 }
 
 function revealInactive() {
@@ -119,6 +128,10 @@ async function launch() {
       }
     }
   })
+  // Registered after attachDesktop, whose close handler lets the user keep an active session.
+  window.on('close', (event) => {
+    if (event.defaultPrevented) switchToPath = null
+  })
   // Ctrl/Cmd+Arrow is registered system-wide below, so the window can be moved while another app is focused.
   function moveWindow(horizontal: number, vertical: number) {
     if (window.isDestroyed() || !window.isVisible() || window.isMinimized()) return
@@ -185,6 +198,7 @@ async function launch() {
     restoreWindow = null
     ipcMain.removeHandler('restoreWindow')
     marker.destroy()
+    if (switchToPath) app.relaunch({ execPath: switchToPath, args: process.argv.slice(1) })
   })
   // Show the main app even if its optional restore icon fails to load.
   const markerReady = marker.loadURL(markerURL.href).then(() => true, (error: unknown) => {
@@ -227,12 +241,22 @@ async function launch() {
 }
 
 useExistingProfile()
-if (!app.requestSingleInstanceLock()) {
+if (!app.requestSingleInstanceLock(launchDetails())) {
   app.quit()
 } else {
+  clearCachesAfterUpdate()
   app.setAppUserModelId('com.aiinterview.assistant')
-  app.on('second-instance', restore)
+  app.on('second-instance', (_event, _argv, _workingDirectory, details) => {
+    const execPath = otherVersionLaunched(details)
+    if (execPath) switchVersion(execPath)
+    else restore()
+  })
   app.on('activate', () => {
+    const execPath = replacedOnDisk()
+    if (execPath) {
+      switchVersion(execPath)
+      return
+    }
     if (restoreWindow?.isVisible()) return
     if (process.platform === 'darwin' && (!mainWindow || mainWindow.isVisible() || mainWindow.isMinimized())) return
     restore()

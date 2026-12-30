@@ -71,6 +71,8 @@ Use assistance and recording only when allowed by the interview rules and everyo
 
 Fresh installations use Electron's per-user `userData` directory, typically `~/Library/Application Support/Nexora` on macOS or `%APPDATA%\Nexora` on Windows. Nexora reuses an existing profile from an earlier build in place so settings and encrypted credentials are not moved. `preferences.json` is plain local configuration, including company, role, job description, and instructions. The job description and instructions are sent with each answer request. On macOS, `openai-enclave.bin` contains ciphertext and a hardware-wrapped key. On Windows, `openai.bin` uses DPAPI. Neither credential file is portable, and there is no plaintext fallback.
 
+After an update, the first launch clears Chromium's cache folders and keeps settings and the saved key. The `cache-version` file records the version this was last done for. If a different version is opened while an older one is still running, the running one closes and the opened one starts; an active session asks for confirmation first. Versions up to 1.5.2 do not do this, so end any running copy before updating from them.
+
 Upgrading on macOS: enter the key again, or create a replacement key in your OpenAI project. The app does not open or delete the legacy `openai.bin` or access its Keychain entry. After the new connection works, you may remove that legacy file yourself and revoke any old API key you no longer use.
 
 ## Desktop installers
