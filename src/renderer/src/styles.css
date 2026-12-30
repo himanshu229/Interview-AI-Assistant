@@ -41,7 +41,7 @@
   h1 { font-size: 27px; letter-spacing: -.045em; font-weight: 660; line-height: 1.26; }
   h2, h3 { font-weight: 610; letter-spacing: -.022em; }
   hr { border-color: var(--line); }
-  button, select, input[type=checkbox], input[type=radio], input[type=range] { cursor: pointer; }
+  button, select, input[type=checkbox], input[type=radio], input[type=range] { cursor: default; }
   button {
     display: inline-flex;
     justify-content: center;
@@ -184,7 +184,7 @@
     padding: 7px 14px;
     border: 1px solid var(--edge);
     border-radius: 9px;
-    cursor: pointer;
+    cursor: default;
     background: #14151c;
     color: #d2d4e1;
     font-weight: 470;
@@ -211,7 +211,7 @@
   }
   .check-control input:checked + span { border-color: var(--accent); background: var(--accent); }
   .check-control input:focus-visible + span { outline: 2px solid var(--lavender); outline-offset: 3px; }
-  .toggle-row { display: flex; justify-content: space-between; align-items: center; cursor: pointer; gap: 14px; }
+  .toggle-row { display: flex; justify-content: space-between; align-items: center; cursor: default; gap: 14px; }
   .toggle-row small { display: block; margin-top: 4px; }
   .switch > span { display: flex; padding: 3px; width: 37px; height: 21px; border-radius: 15px; border: 0; background: #454755; }
   .switch > span::before { content: ""; width: 15px; height: 15px; border-radius: 50%; background: white; transition: transform .17s; box-shadow: 0 2px 4px #0002; }
