@@ -10,7 +10,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "node build/compile-key-vault.cjs && electron-vite dev",
+    "dev": "install-electron && node build/compile-key-vault.cjs && electron-vite dev",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && node build/compile-key-vault.cjs && electron-vite build",
     "start": "electron .",
