@@ -38,6 +38,7 @@ const desktop: Desktop = {
   onDelta: (listener) => subscribe('answerDelta', listener),
   onTranscription: (listener) => subscribe('transcriptionDelta', listener),
   onScreenshot: (listener) => subscribe('screenshotEvent', listener),
+  onSettings: (listener) => subscribe('settingsChanged', listener),
   onShortcut: (listener) => subscribe('shortcutEvent', listener)
 }
 

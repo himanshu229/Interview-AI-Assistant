@@ -114,6 +114,8 @@
   .title-bar-actions { margin-left: auto; gap: 6px; }
   .window-controls { padding-left: 6px; position: relative; }
   .window-controls::before { position: absolute; left: 0; width: 1px; height: 14px; background: var(--edge); content: ""; }
+  .invisible-status { display: grid; place-items: center; width: 22px; height: 26px; color: var(--green); }
+  .invisible-status.is-off { color: var(--red); }
   .icon-button { height: 31px; width: 31px; border-radius: 7px; color: var(--muted); }
   .icon-button:enabled:hover { background: #ffffff0d; color: white; }
   .title-bar :is(.icon-button, .audio-toggle) { width: 26px; height: 26px; }

@@ -9,7 +9,7 @@ export const reasoningEfforts = ['auto', 'fastest', 'low', 'medium', 'high', 'de
 export type ReasoningPreference = (typeof reasoningEfforts)[number]
 export const shortcutActions = [
   'answerFromTranscript', 'clearTranscript', 'clearQuestion', 'focusChat', 'clearResponse',
-  'scrollResponseUp', 'scrollResponseDown'
+  'scrollResponseUp', 'scrollResponseDown', 'enableInvisible'
 ] as const
 export type ShortcutAction = (typeof shortcutActions)[number]
 
@@ -22,12 +22,14 @@ export const defaultShortcuts: KeyboardShortcuts = {
   focusChat: 'mod+shift+c',
   clearResponse: 'mod+shift+delete',
   scrollResponseUp: 'mod+shift+up',
-  scrollResponseDown: 'mod+shift+down'
+  scrollResponseDown: 'mod+shift+down',
+  enableInvisible: 'mod+i'
 }
 
 export function isGlobalShortcut(action: ShortcutAction, shortcut: string) {
   if (action === 'clearTranscript' && /^(mod|ctrl|cmd)\+delete$/.test(shortcut)) return true
   if (action === 'answerFromTranscript' && /^(mod|ctrl|cmd)\+enter$/.test(shortcut)) return true
+  if (action === 'enableInvisible' && /^(mod|ctrl|cmd)\+i$/.test(shortcut)) return true
   const modifiers = shortcut.split('+').slice(1, -1)
   return modifiers.includes('shift') || modifiers.includes('alt')
 }
@@ -205,6 +207,8 @@ export type Desktop = {
   onDelta: (listener: (delta: AnswerDelta) => void) => () => void
   onTranscription: (listener: (delta: TranscriptionDelta) => void) => () => void
   onScreenshot: (listener: (event: ScreenshotEvent) => void) => () => void
+  // Settings changed by the main process, such as Invisible turned on with its shortcut.
+  onSettings: (listener: (settings: Settings) => void) => () => void
   // Workspace shortcuts pressed while another app had focus.
   onShortcut: (listener: (action: ShortcutAction) => void) => () => void
 }

@@ -24,6 +24,7 @@ The assistant stays visible during both full-screen and selected-area capture. M
 | Action | Shortcut |
 | --- | --- |
 | Hide or show the assistant | Ctrl/Cmd+Shift+H |
+| Turn Invisible on (turn it off in Settings) | Ctrl/Cmd+I |
 | Snap the window | Ctrl/Cmd+Arrow keys |
 | Analyze the display under the pointer | Ctrl/Cmd+/ |
 | Analyze a selected area | Ctrl/Cmd+Shift+/ |
@@ -70,7 +71,7 @@ In **Settings**, paste your key into the password field and select **Connect**. 
 
 Installers go into `release/`. Installed applications include Electron's runtime; end users do not install Node.js or start a server.
 
-Every branch push runs [Build installers](./.github/workflows/build-installers.yml). Download the Windows x64 or Apple Silicon macOS installer from **Actions → Build installers → your run → Artifacts**. Pushing a matching `v<version>` tag publishes both installers to GitHub Releases; see [SETUP.md](./SETUP.md).
+Pushing a matching `v<version>` tag runs [Build installers](./.github/workflows/build-installers.yml) and publishes the Windows x64 and Apple Silicon macOS installers to GitHub Releases. Branch pushes do not build; see [SETUP.md](./SETUP.md).
 
 ## Windows release signing
 

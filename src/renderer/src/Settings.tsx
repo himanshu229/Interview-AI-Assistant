@@ -26,7 +26,8 @@ const shortcutLabels: Record<ShortcutAction, string> = {
   focusChat: 'Focus question field',
   clearResponse: 'Clear response',
   scrollResponseUp: 'Scroll response / notes up',
-  scrollResponseDown: 'Scroll response / notes down'
+  scrollResponseDown: 'Scroll response / notes down',
+  enableInvisible: 'Turn Invisible on'
 }
 
 const screenshotLabels: Record<ScreenshotAction, string> = {
@@ -104,6 +105,11 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
     })
   }
 
+  // Keeps the switch and any save in progress in step when the shortcut turns Invisible on.
+  useEffect(() => window.desktop.onSettings(({ protectWindow }) => {
+    if (protectWindow) changeSetting('protectWindow', true)
+  }), [])
+
   async function goBack() {
     if (busy) return
     if (pendingSave.current && !await pendingSave.current) return
@@ -151,7 +157,7 @@ export function Settings({ snapshot }: { snapshot: Snapshot }) {
           ? `Use Ctrl/Cmd+${deleteKeyLabel} or add Shift or Alt with a letter, Enter, ${deleteKeyLabel}, Up, or Down.`
           : action === 'answerFromTranscript'
             ? `Use Ctrl/Cmd+Enter or add Shift or Alt with a letter, Enter, ${deleteKeyLabel}, Up, or Down.`
-            : `Use Ctrl/Cmd with Shift or Alt plus a letter, Enter, ${deleteKeyLabel}, Up, or Down.`)
+            : `Use ${action === 'enableInvisible' ? 'Ctrl/Cmd+I or ' : ''}Ctrl/Cmd with Shift or Alt plus a letter, Enter, ${deleteKeyLabel}, Up, or Down.`)
       }
       return
     }

@@ -52,6 +52,7 @@ export function connectDesktop() {
   const unsubscribeSession = window.desktop.onSession((session) => {
     update(session ? { session, config: session.config } : { session })
   })
+  const unsubscribeSettings = window.desktop.onSettings((settings) => update({ settings }))
   // The workspace shows screenshot errors during a session; otherwise use the app-level notice.
   const unsubscribeScreenshot = window.desktop.onScreenshot((event) => {
     if (event.status === 'error' && !useApp.getState().snapshot?.session) report(new Error(event.message))
@@ -64,6 +65,7 @@ export function connectDesktop() {
   }).catch(report)
   return () => {
     unsubscribeSession()
+    unsubscribeSettings()
     unsubscribeScreenshot()
   }
 }

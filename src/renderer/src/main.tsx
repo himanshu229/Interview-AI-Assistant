@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { ArrowLeft, NotebookPen, Settings as SettingsIcon, X } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, NotebookPen, Settings as SettingsIcon, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { connectDesktop, messageOf, useApp } from './store'
 import { ErrorNotice, IconButton, Spinner } from './ui'
@@ -36,8 +36,9 @@ function SessionTimer({ startedAt, onEnd }: { startedAt: number; onEnd: () => vo
   )
 }
 
-function TitleBar({ session, onEnd, audioSlot, onNotes, starting }: {
+function TitleBar({ session, invisible, onEnd, audioSlot, onNotes, starting }: {
   session: Session | null
+  invisible: boolean
   onEnd: () => void
   audioSlot: (element: HTMLDivElement | null) => void
   onNotes: () => void
@@ -52,6 +53,13 @@ function TitleBar({ session, onEnd, audioSlot, onNotes, starting }: {
         {!session && `${appName} AI`}
       </div>
       <div className="title-bar-actions">
+        {!settingsOpen && (
+          <span role="status" className={`invisible-status ${invisible ? '' : 'is-off'}`}
+            title={invisible ? 'Invisible is on' : 'Invisible is off'}
+            aria-label={invisible ? 'Invisible is on' : 'Invisible is off'}>
+            {invisible ? <EyeOff size={14} /> : <Eye size={14} />}
+          </span>
+        )}
         {session && (
           <>
             <div ref={audioSlot} />
@@ -114,7 +122,7 @@ function App() {
 
   return (
     <>
-      <TitleBar session={session} onEnd={() => setConfirmEnd(true)} audioSlot={setAudioSlot}
+      <TitleBar session={session} invisible={snapshot.settings.protectWindow} onEnd={() => setConfirmEnd(true)} audioSlot={setAudioSlot}
         onNotes={() => setNotesOpen(true)} starting={starting} />
       {error && <div className="app-error"><ErrorNotice message={error} dismiss={() => report(null)} /></div>}
       <div className="screen" hidden={settingsOpen}>

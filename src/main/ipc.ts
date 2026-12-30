@@ -178,16 +178,22 @@ export function attachDesktop(
     if (trusted()) contents.send('sessionChanged', session)
   })
   contents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && !input.isComposing && sessions.current() &&
-        !settingsOpen && !captureController && trusted()) {
+    if (input.type === 'keyDown' && !input.isComposing && !captureController && trusted()) {
       const accelerator = [
         ...(input.meta ? ['Command'] : []), ...(input.control ? ['Control'] : []),
         ...(input.shift ? ['Shift'] : []), ...(input.alt ? ['Alt'] : []),
         input.key.replace(/^Arrow/, '').toUpperCase()
       ].join('+').toUpperCase()
+      const pressed = (action: ShortcutAction) => toAccelerators(preferences.settings.shortcuts[action])
+        .some((binding) => binding.toUpperCase() === accelerator)
+      // Reached only when the OS refused the system-wide binding. Settings still receives the key for recording.
+      if (pressed('enableInvisible')) {
+        if (!settingsOpen) event.preventDefault()
+        enableInvisible()
+        return
+      }
       // Take Backspace/Delete away from the focused editor when it is the Clear transcript binding.
-      if (toAccelerators(preferences.settings.shortcuts.clearTranscript)
-        .some((binding) => binding.toUpperCase() === accelerator)) {
+      if (sessions.current() && !settingsOpen && pressed('clearTranscript')) {
         event.preventDefault()
         if (!input.isAutoRepeat) contents.send('shortcutEvent', 'clearTranscript')
         return
@@ -233,6 +239,20 @@ export function attachDesktop(
   }
 
   applyWindowSettings()
+
+  // Works on every screen without bringing the window forward. It never turns Invisible off; only Settings does.
+  function enableInvisible() {
+    const { settings } = preferences
+    if (!trusted() || settings.protectWindow) return
+    preferences = { ...preferences, settings: { ...settings, protectWindow: true } }
+    applyWindowSettings()
+    contents.send('settingsChanged', preferences.settings)
+    try {
+      savePreferences(preferences)
+    } catch {
+      console.warn('Could not save the Invisible setting; it applies until the app closes.')
+    }
+  }
 
   function notifyScreenshot(event: ScreenshotEvent) {
     if (trusted()) contents.send('screenshotEvent', event)
@@ -320,7 +340,9 @@ export function attachDesktop(
   }
 
   // Replaces this window's system-wide shortcuts and reports any the OS refused.
-  function registerGlobalShortcuts(shortcuts: KeyboardShortcuts, screenshotShortcuts: ScreenshotShortcuts) {
+  function registerGlobalShortcuts(
+    shortcuts: KeyboardShortcuts, screenshotShortcuts: ScreenshotShortcuts, only?: ShortcutAction
+  ) {
     unregisterGlobalShortcuts()
     const bindings: [GlobalShortcutAction, string, () => void][] = [
       ...screenshotActions.map((action): [GlobalShortcutAction, string, () => void] =>
@@ -328,10 +350,11 @@ export function attachDesktop(
       // Plain Ctrl/Cmd bindings left by an old release stay app-only so copy and editing keep working elsewhere.
       ...shortcutActions.filter((action) => isGlobalShortcut(action, shortcuts[action]))
         .map((action): [GlobalShortcutAction, string, () => void] =>
-          [action, shortcuts[action], () => runWorkspaceShortcut(action)])
+          [action, shortcuts[action], action === 'enableInvisible' ? enableInvisible : () => runWorkspaceShortcut(action)])
     ]
     const unavailable: GlobalShortcutAction[] = []
     for (const [action, shortcut, run] of bindings) {
+      if (only && action !== only) continue
       let registeredAny = false
       for (const accelerator of toAccelerators(shortcut)) {
         let registered = false
@@ -353,8 +376,12 @@ export function attachDesktop(
     console.warn('Could not register global shortcuts:', unavailableShortcuts.join(', '))
   }
   // Settings suspends the global shortcuts so their keys can be recorded instead of triggering actions.
+  // Turning Invisible on is harmless there, so it keeps working.
+  function suspendGlobalShortcuts() {
+    registerGlobalShortcuts(preferences.settings.shortcuts, preferences.settings.screenshotShortcuts, 'enableInvisible')
+  }
   function syncGlobalShortcuts() {
-    if (settingsOpen) unregisterGlobalShortcuts()
+    if (settingsOpen) suspendGlobalShortcuts()
     else {
       unavailableShortcuts = registerGlobalShortcuts(preferences.settings.shortcuts, preferences.settings.screenshotShortcuts)
     }
@@ -466,17 +493,20 @@ export function attachDesktop(
       const refused = changedActions.filter((action) => unavailable.includes(action))
       if (refused.length) {
         unavailableShortcuts = registerGlobalShortcuts(previous.shortcuts, previous.screenshotShortcuts)
-        if (settingsOpen) unregisterGlobalShortcuts()
+        if (settingsOpen) suspendGlobalShortcuts()
         const shortcutsByAction: Record<GlobalShortcutAction, string> = { ...settings.shortcuts, ...settings.screenshotShortcuts }
         throw new UserError(`${refused.map((action) => describeShortcut(shortcutsByAction[action])).join(' and ')} ` +
           'is unavailable. It may be used by the system or another app.')
       }
       unavailableShortcuts = unavailable
-      if (settingsOpen) unregisterGlobalShortcuts()
     }
     const next = { ...preferences, settings }
-    savePreferences(next)
-    preferences = next
+    try {
+      savePreferences(next)
+      preferences = next
+    } finally {
+      if (changedActions.length) syncGlobalShortcuts()
+    }
     applyWindowSettings()
     return { settings, unavailableShortcuts }
   })

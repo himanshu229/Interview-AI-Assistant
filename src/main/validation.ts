@@ -47,7 +47,8 @@ const shortcutsSchema = z.strictObject({
   focusChat: shortcutSchema,
   clearResponse: shortcutSchema,
   scrollResponseUp: shortcutSchema,
-  scrollResponseDown: shortcutSchema
+  scrollResponseDown: shortcutSchema,
+  enableInvisible: shortcutSchema
 })
 
 // Letter shortcuts need Shift or Alt so they never replace plain Ctrl/Cmd editing keys in other apps; `/` may stand alone.
@@ -87,7 +88,7 @@ export const settingsSchema = settingsFields.refine(({ shortcuts, screenshotShor
     shortcutActions.slice(index + 1).every((other) => !shortcutsOverlap(shortcuts[action], shortcuts[other]))),
     'Each keyboard shortcut must be unique.')
   .refine(({ shortcuts }) => shortcutActions.every((action) => isGlobalShortcut(action, shortcuts[action])),
-    `Use Ctrl or Cmd with Shift or Alt, Ctrl/Cmd+${process.platform === 'darwin' ? 'Delete' : 'Backspace'} for Clear transcript, or Ctrl/Cmd+Enter for Answer from transcript.`)
+    `Use Ctrl or Cmd with Shift or Alt, Ctrl/Cmd+${process.platform === 'darwin' ? 'Delete' : 'Backspace'} for Clear transcript, Ctrl/Cmd+Enter for Answer from transcript, or Ctrl/Cmd+I for Invisible.`)
   .refine(({ shortcuts }) => Object.values(shortcuts).every((shortcut) => !shortcutsOverlap(shortcut, hideShortcut)),
     'Ctrl/Cmd+Shift+H is reserved for hiding or showing the app.')
 export const sessionSetupSchema = settingsFields.pick({ style: true, natural: true }).extend({
@@ -100,10 +101,12 @@ export const preferencesSchema: z.ZodType<Preferences> = z.strictObject({
   config: z.union([configSchema, legacyConfigSchema]).nullable(),
   shortcutVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(shortcutVersion)]).optional(),
   settings: settingsFields.extend({
+    // Unknown saved shortcuts, such as ones renamed since, are dropped instead of blocking startup.
     shortcuts: shortcutsSchema.extend({
       scrollResponseUp: shortcutSchema.default(defaultShortcuts.scrollResponseUp),
-      scrollResponseDown: shortcutSchema.default(defaultShortcuts.scrollResponseDown)
-    }).default(defaultShortcuts),
+      scrollResponseDown: shortcutSchema.default(defaultShortcuts.scrollResponseDown),
+      enableInvisible: shortcutSchema.default(defaultShortcuts.enableInvisible)
+    }).strip().default(defaultShortcuts),
     screenshotShortcuts: screenshotShortcutsSchema.default(defaultScreenshotShortcuts),
     windowWidth: z.int().optional(),
     windowHeight: z.int().optional(),
